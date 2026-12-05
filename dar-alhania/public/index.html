@@ -21,11 +21,17 @@
 <body>
 <div id="hdr"></div>
 <main>
-  <section class="intro"><h1 id="title"></h1><p id="sub"></p></section>
+  <section class="hero" id="hero">
+    <img class="mark" src="/img/logo-full-cream.png" alt="دار الهنية · Dar Al-Hania" width="210" height="176">
+    <h1 id="tagline"></h1>
+    <p id="sub"></p>
+    <a class="btn light" href="#collection" id="heroBtn"></a>
+    <div class="ring-wrap" id="ringWrap" hidden><div class="ring-pos" id="ringPos"><div class="ring" id="ring"></div></div></div>
+  </section>
+  <section class="sec-title" id="collection"><h2 id="colTitle"></h2><div class="orn">✦</div></section>
   <nav class="chips" id="chips"></nav>
   <div class="wrap"><div class="grid" id="grid"><div class="spinner" style="grid-column:1/-1"></div></div></div>
 </main>
-<a class="fab" id="fab" target="_blank" rel="noopener" aria-label="WhatsApp" hidden></a>
 <div id="ftr"></div>
 <script src="/js/common.js"></script>
 <script>
@@ -33,31 +39,51 @@
   await loadStore();
   const s = STORE.settings;
   renderChrome();
-  $('#title').textContent = loc(s, 'hero_title');
+  $('#tagline').textContent = loc(s, 'hero_title');
   $('#sub').textContent = loc(s, 'hero_sub');
-  if (waUrl()) { $('#fab').href = waUrl(); $('#fab').innerHTML = ICONS.wa; $('#fab').hidden = false; }
+  $('#colTitle').textContent = loc(s, 'collection_title');
+  $('#heroBtn').innerHTML = `${esc(loc(s, 'hero_button'))} <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M6 13l6 6 6-6"/></svg>`;
+  $('#heroBtn').onclick = e => { e.preventDefault(); $('#collection').scrollIntoView({ behavior: 'smooth' }); };
 
   const products = await api('/api/products');
-  let cat = new URLSearchParams(location.search).get('c') || '';
+
+  // 3D ring of abayas in the hero
+  const withImg = products.filter(p => p.images[0]).slice(0, 10);
+  if (withImg.length >= 3) {
+    const items = withImg.length < 6 ? [...withImg, ...withImg].slice(0, 8) : withImg;
+    const ring = $('#ring'), n = items.length;
+    const w = ring.getBoundingClientRect().width || 150;
+    const radius = Math.round((w / 2) / Math.tan(Math.PI / n) + 26);
+    ring.innerHTML = items.map((p, i) => `<a href="/p/${encodeURIComponent(p.slug)}" style="transform:rotateY(${i * 360 / n}deg) translateZ(${radius}px)" aria-label="${esc(loc(p, 'name'))}">
+      <img src="${esc(p.images[0])}" alt="" ${i > 3 ? 'loading="lazy"' : ''}></a>`).join('');
+    $('#ringWrap').hidden = false;
+    $('#ringWrap').style.perspective = (radius * 4) + 'px';
+    $('#ringPos').style.transform = `translateZ(${-radius}px)`;
+  }
+
   const cats = STORE.categories;
-  $('#chips').hidden = cats.length < 2;
+  let cat = new URLSearchParams(location.search).get('c') || '';
+  const chips = [{ id: '', name_ar: T.all, name_en: T.all }, ...(STORE.has_sale ? [{ id: 'sale', name_ar: T.offers, name_en: T.offers }] : []), ...cats];
+  $('#chips').hidden = chips.length < 3;
   const drawChips = () => {
-    $('#chips').innerHTML = [{ id: '', name_ar: T.all, name_en: T.all }, ...cats]
-      .map(c => `<button class="chip ${String(c.id) === cat ? 'on' : ''}" data-c="${c.id}">${esc(loc(c, 'name'))}</button>`).join('');
+    $('#chips').innerHTML = chips.map(c => `<button class="chip ${c.id === 'sale' ? 'sale' : ''} ${String(c.id) === cat ? 'on' : ''}" data-c="${c.id}">${esc(loc(c, 'name'))}</button>`).join('');
   };
   const drawGrid = () => {
-    const list = products.filter(p => !cat || String(p.category_id) === cat);
+    const list = products.filter(p => !cat || (cat === 'sale' ? p.old_price : String(p.category_id) === cat));
     $('#grid').innerHTML = list.length ? list.map(p => {
-      const badge = p.sold_out ? `<span class="badge out">${T.sold_out}</span>` : p.badge ? `<span class="badge ${p.badge}">${T[p.badge]}</span>` : '';
+      const badge = p.sold_out ? `<span class="badge out">${T.sold_out}</span>`
+        : p.discount ? `<span class="badge off">${T.off} ${p.discount}%</span>`
+        : p.badge ? `<span class="badge ${p.badge}">${T[p.badge]}</span>` : '';
       const imgs = p.images.length
         ? `<img src="${esc(p.images[0])}" alt="${esc(loc(p, 'name'))}" loading="lazy">${p.images[1] ? `<img class="alt" src="${esc(p.images[1])}" alt="" loading="lazy">` : ''}`
         : `<div class="placeholder"><img src="/img/logo-mark-brown.png" alt=""></div>`;
       const sizes = p.sizes.filter(x => x.available).map(x => x.size).join(' · ');
       return `<a class="card ${p.sold_out ? 'out' : ''}" href="/p/${encodeURIComponent(p.slug)}">
-        <div class="ph">${imgs}</div>${badge}
-        <div class="b"><div class="n">${esc(loc(p, 'name'))}</div><div class="p">${price(p.price)}</div>
+        <div class="frame"><div class="arch">${imgs}</div></div>${badge}
+        <div class="b"><span class="pcode">#${esc(p.code)}</span><div class="n">${esc(loc(p, 'name'))}</div>${priceHtml(p)}
         ${sizes ? `<div class="sz">${T.sizes}: <bdi>${esc(sizes)}</bdi></div>` : ''}</div></a>`;
     }).join('') : `<p class="empty" style="grid-column:1/-1">${T.no_products}</p>`;
+    animateCards($('#grid'));
   };
   $('#chips').onclick = e => {
     const b = e.target.closest('.chip'); if (!b) return;
@@ -65,6 +91,7 @@
     const u = new URL(location.href); cat ? u.searchParams.set('c', cat) : u.searchParams.delete('c'); history.replaceState(null, '', u);
   };
   drawChips(); drawGrid();
+  if (location.hash === '#collection') setTimeout(() => $('#collection').scrollIntoView(), 50);
 })();
 </script>
 </body>

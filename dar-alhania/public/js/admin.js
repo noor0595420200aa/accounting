@@ -9,7 +9,9 @@ const price = n => `${fmt(n)} ${CUR}`;
 const ERR = {
   wrong_password: 'كلمة المرور غير صحيحة', password_too_short: 'كلمة المرور لازم تكون 8 أحرف على الأقل',
   name_required: 'الاسم مطلوب', invalid_price: 'السعر غير صحيح', out_of_stock: 'ما في مخزون كافي لإرجاع هذا الطلب',
-  invalid_image_type: 'الصور لازم تكون JPG أو PNG أو WEBP', image_too_large: 'الصورة أكبر من 10 ميجا', too_many_requests: 'محاولات كثيرة، جربي بعد شوي',
+  invalid_image_type: 'الصور لازم تكون JPG أو PNG أو WEBP', file_too_large: 'الملف كبير كثير (الصورة حتى 10 ميجا، الفيديو حتى 150 ميجا)',
+  code_taken: 'رقم القطعة مستخدم لعباية ثانية', invalid_sale_price: 'سعر العرض لازم يكون أقل من السعر الأصلي',
+  invalid_video_type: 'الفيديو لازم يكون MP4 أو MOV أو WEBM', video_required: 'اختاري فيديو', too_many_requests: 'محاولات كثيرة، جربي بعد شوي',
 };
 async function api(url, opts = {}) {
   const isForm = opts.body instanceof FormData;
@@ -35,6 +37,8 @@ const ICON = {
   products: '<svg viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7z"/></svg>',
   cats: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>',
   zones: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
+  videos: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z"/></svg>',
+  pages: '<svg viewBox="0 0 24 24"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>',
   settings: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M5 19l2-2M17 7l2-2"/></svg>',
   wa: '<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2z"/></svg>',
 };
@@ -53,7 +57,8 @@ function showLogin() {
 }
 
 // ------------------------------------------------------------- shell
-const VIEWS = { orders: ['الطلبات', () => viewOrders()], products: ['العبايات', () => viewProducts()], cats: ['الأقسام', () => viewCats()], zones: ['التوصيل', () => viewZones()], settings: ['الإعدادات', () => viewSettings()] };
+const VIEWS = { orders: ['الطلبات', () => viewOrders()], products: ['العبايات', () => viewProducts()], videos: ['الفيديوهات', () => viewVideos()],
+  pages: ['الصفحات', () => viewPages()], cats: ['الأقسام', () => viewCats()], zones: ['التوصيل', () => viewZones()], settings: ['الإعدادات', () => viewSettings()] };
 let view = 'orders';
 
 async function start(mustChange) {
@@ -143,7 +148,7 @@ function orderCard(o) {
       <small>🕒 ${date.toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}${o.lang === 'en' ? ' · EN' : ''}</small></div>
     ${o.note ? `<div class="note">📝 ملاحظة الزبونة: ${esc(o.note)}</div>` : ''}
     ${o.items.map(it => `<div class="oi"><div class="th">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ''}</div>
-      <div><b>${esc(it.name)}</b><br><small style="color:var(--muted)">مقاس ${esc(it.size)} × ${it.qty}</small></div><span>${price(it.price * it.qty)}</span></div>`).join('')}
+      <div>${it.code ? `<b dir="ltr" style="color:var(--gold)">#${esc(it.code)}</b> ` : ''}<b>${esc(it.name)}</b><br><small style="color:var(--muted)">مقاس ${esc(it.size)} × ${it.qty}</small></div><span>${price(it.price * it.qty)}</span></div>`).join('')}
     <div class="tot"><span>المجموع (مع توصيل ${price(o.delivery_fee)})</span><span>${price(o.total)}</span></div>
     <div class="acts">
       <select name="status">${Object.entries(STATUS).map(([k, t]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${t}</option>`).join('')}</select>
@@ -164,7 +169,7 @@ async function viewProducts() {
       const cat = cats.find(c => c.id === p.category_id);
       return `<div class="prow ${p.visible ? '' : 'hidden'}" data-id="${p.id}">
         <div class="th">${p.images[0] ? `<img src="${esc(p.images[0].url)}" alt="" loading="lazy">` : ''}</div>
-        <div class="nm"><b>${esc(p.name_ar)}</b><small>${price(p.price)}${cat ? ' · ' + esc(cat.name_ar) : ''}${p.visible ? '' : ' · مخفية'}</small>
+        <div class="nm"><b><span dir="ltr" style="color:var(--gold)">#${esc(p.code)}</span> ${esc(p.name_ar)}</b><small>${p.sale_price ? `<span style="color:var(--bad);font-weight:700">عرض ${price(p.sale_price)}</span> <s>${price(p.price)}</s>` : price(p.price)}${cat ? ' · ' + esc(cat.name_ar) : ''}${p.visible ? '' : ' · مخفية'}</small>
           <div class="stk">${p.sizes.map(s => `<i class="${s.stock === 0 ? 'z' : s.stock <= 1 ? 'l' : ''}">${esc(s.size)}: ${s.stock}</i>`).join('') || '<i class="z">ما في مقاسات</i>'}</div></div>
         <label class="switch" title="إظهار بالمعرض"><input type="checkbox" ${p.visible ? 'checked' : ''}><span></span></label>
         <button class="btn ghost" data-edit style="padding:8px 14px;font-size:13px">تعديل</button>
@@ -181,7 +186,7 @@ async function viewProducts() {
 
 function editProduct(p) {
   const isNew = !p;
-  p = p || { name_ar: '', name_en: '', desc_ar: '', desc_en: '', price: '', category_id: CATS[0]?.id || null, badge: 'new', visible: true, sort: 0, images: [], sizes: [] };
+  p = p || { code: '', sale_price: null, name_ar: '', name_en: '', desc_ar: '', desc_en: '', price: '', category_id: CATS[0]?.id || null, badge: 'new', visible: true, sort: 0, images: [], sizes: [] };
   let images = [...p.images];            // saved: {id,url}
   let pending = [];                      // new files: {file,url}
   let sizes = p.sizes.map(s => ({ ...s }));
@@ -196,14 +201,24 @@ function editProduct(p) {
           <input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
         <div class="panel"><h3>المقاسات والمخزون</h3><p class="help">اكتبي كم قطعة عندك من كل مقاس. لما يصير 0 بينشطب المقاس بالموقع لحاله.</p>
           <table class="sizes-ed"><tbody id="sizes"></tbody></table>
-          <div class="quick" id="quick">${['50', '52', '54', '56', '58', '60', '62', 'Free size'].map(s => `<button type="button" data-s="${s}">+ ${s}</button>`).join('')}</div>
+          <div class="quick" id="quick">${['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free Size'].map(s => `<button type="button" data-s="${s}">+ ${s}</button>`).join('')}</div>
           <button type="button" class="btn ghost" id="addSize" style="padding:8px 14px;font-size:13px">+ مقاس آخر</button>
         </div>
       </div>
       <div class="panel">
-        <div class="two" style="display:grid;grid-template-columns:2fr 1fr;gap:10px">
+        <div style="display:grid;grid-template-columns:1fr 2.4fr;gap:10px">
+          <label class="field"><span>رقم القطعة</span><input class="input" name="code" value="${esc(p.code)}" dir="ltr" placeholder="تلقائي"></label>
           <label class="field"><span>اسم العباية</span><input class="input" name="name_ar" required value="${esc(p.name_ar)}"></label>
-          <label class="field"><span>السعر (${esc(CUR)})</span><input class="input" name="price" type="number" min="0" step="0.5" required value="${esc(p.price)}" dir="ltr"></label>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
+          <label class="field"><span>السعر الأصلي (${esc(CUR)})</span><input class="input" name="price" type="number" min="0" step="0.5" required value="${esc(p.price)}" dir="ltr"></label>
+          <label class="field" style="display:flex;gap:10px;align-items:center;height:46px;margin-bottom:12px"><span class="switch"><input type="checkbox" id="saleOn" ${p.sale_price ? 'checked' : ''}><span></span></span><b style="color:var(--bad)">🔥 عرض على هالعباية</b></label>
+        </div>
+        <div class="panel" id="saleBox" style="background:#fdf3f0;margin:0 0 12px;padding:12px 14px" ${p.sale_price ? '' : 'hidden'}>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;align-items:end">
+            <label class="field" style="margin:0"><span>السعر بعد العرض (${esc(CUR)})</span><input class="input" name="sale_price" type="number" min="0" step="0.5" value="${esc(p.sale_price ?? '')}" dir="ltr"></label>
+            <div id="salePrev" style="font-weight:800;padding-bottom:12px"></div>
+          </div>
         </div>
         <label class="field"><span>الوصف</span><textarea class="input" name="desc_ar" rows="5" placeholder="القماش، القصّة، اللون، إذا معها طرحة…">${esc(p.desc_ar)}</textarea></label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
@@ -266,6 +281,13 @@ function editProduct(p) {
   $('#quick').onclick = e => { const b = e.target.closest('[data-s]'); if (b && !sizes.some(s => s.size === b.dataset.s)) { sizes.push({ size: b.dataset.s, stock: 1 }); drawSizes(); } };
   $('#addSize').onclick = () => { sizes.push({ size: '', stock: 1 }); drawSizes(); $$('#sizes input[data-k=size]').pop().focus(); };
   $('#back').onclick = () => go('products');
+  const salePrev = () => {
+    const o = +$('[name=price]').value, n = +$('[name=sale_price]').value;
+    $('#salePrev').innerHTML = o && n && n < o ? `<s style="color:var(--muted)">${price(o)}</s> ← <span style="color:var(--bad)">${price(n)}</span> · خصم ${Math.round((1 - n / o) * 100)}%`
+      : n >= o && n ? '<span style="color:var(--bad)">لازم يكون أقل من الأصلي</span>' : '';
+  };
+  $('#saleOn').onchange = e => { $('#saleBox').hidden = !e.target.checked; if (e.target.checked) $('[name=sale_price]').focus(); };
+  $('[name=sale_price]').oninput = $('[name=price]').oninput = salePrev; salePrev();
   if (!isNew) $('#del').onclick = async () => {
     if (!confirm(`متأكدة بدك تحذفي «${p.name_ar}» نهائياً؟\n(إذا بس خلصت، الأفضل تخفيها بدل الحذف)`)) return;
     await api('/products/' + p.id, { method: 'DELETE' }); toast('تم الحذف'); go('products');
@@ -275,6 +297,7 @@ function editProduct(p) {
     e.preventDefault();
     const f = e.target, btn = $('#save'); btn.disabled = true;
     const body = {
+      code: f.code.value, sale_price: $('#saleOn').checked ? f.sale_price.value : '',
       name_ar: f.name_ar.value, name_en: f.name_en.value, desc_ar: f.desc_ar.value, desc_en: f.desc_en.value,
       price: f.price.value, category_id: f.category_id.value || null, badge: f.badge.value, visible: f.visible.checked, sort: f.sort.value,
       sizes: sizes.filter(s => String(s.size).trim()),
@@ -324,6 +347,85 @@ const viewZones = simpleTable('مناطق وأسعار التوصيل', '/zones'
   { key: 'fee', label: 'سعر التوصيل', type: 'num' }, { key: 'sort', label: 'الترتيب', type: 'num' }, { key: 'active', label: 'مفعّلة', type: 'bool' }],
   'الزبونة بتختار منطقتها وبينضاف سعر التوصيل على المجموع.');
 
+// ------------------------------------------------------------- pages
+async function viewPages() {
+  const pages = await api('/pages');
+  $('#main').innerHTML = `<div class="top"><h1>الصفحات</h1><button class="btn dark" id="addPg">+ صفحة جديدة</button></div>
+    <p class="help">الصفحات بتطلع بالقائمة الجانبية (☰) بالموقع وتحت بالفوتر. مثل: دليل المقاسات، التوصيل والاستبدال، من نحن.
+      صفحة «دليل المقاسات» إذا كانت ظاهرة، بيطلع رابطها جنب المقاسات بصفحة كل عباية.</p>
+    <div class="plist">${pages.map(pg => `<div class="prow ${pg.visible ? '' : 'hidden'}" data-id="${pg.id}">
+      <div class="nm"><b>${esc(pg.title_ar)}</b><small>${pg.visible ? 'ظاهرة بالموقع' : 'مخفية — راجعيها وفعّليها'} · <span dir="ltr">/page/${esc(pg.slug)}</span></small></div>
+      <button class="btn ghost" data-edit style="padding:8px 14px;font-size:13px">تعديل</button></div>`).join('') || '<p class="help">ما في صفحات.</p>'}</div>`;
+  $('#addPg').onclick = () => editPage(null);
+  $('.plist').onclick = e => { const r = e.target.closest('.prow'); if (r && e.target.closest('[data-edit]')) editPage(pages.find(x => x.id == r.dataset.id)); };
+}
+function editPage(pg) {
+  const isNew = !pg;
+  pg = pg || { title_ar: '', title_en: '', body_ar: '', body_en: '', visible: 1, sort: 0 };
+  $('#main').innerHTML = `<div class="top"><h1>${isNew ? 'صفحة جديدة' : esc(pg.title_ar)}</h1><button class="btn ghost" id="back">→ رجوع</button></div>
+    <form id="pgf" class="panel" style="max-width:820px">
+      <label class="field"><span>العنوان</span><input class="input" name="title_ar" required value="${esc(pg.title_ar)}"></label>
+      <label class="field"><span>المحتوى</span><textarea class="input" name="body_ar" rows="12">${esc(pg.body_ar)}</textarea></label>
+      <details ${pg.title_en ? 'open' : ''}><summary style="cursor:pointer;font-weight:700;color:var(--brown);margin-bottom:10px">English</summary>
+        <label class="field"><span>Title</span><input class="input" name="title_en" dir="ltr" value="${esc(pg.title_en)}"></label>
+        <label class="field"><span>Content</span><textarea class="input" name="body_en" dir="ltr" rows="8">${esc(pg.body_en)}</textarea></label></details>
+      <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-top:8px">
+        <label style="display:flex;gap:10px;align-items:center;font-weight:700"><span class="switch"><input type="checkbox" name="visible" ${pg.visible ? 'checked' : ''}><span></span></span>ظاهرة بالقائمة</label>
+        <label style="display:flex;gap:8px;align-items:center;font-size:13px;color:var(--muted)">الترتيب <input class="input" name="sort" type="number" value="${esc(pg.sort)}" style="width:80px;padding:8px" dir="ltr"></label>
+      </div>
+      <div class="savebar">${isNew ? '' : '<button type="button" class="btn ghost" id="del" style="color:var(--bad);margin-inline-end:auto">حذف</button>'}<button class="btn dark">حفظ ✓</button></div>
+    </form>`;
+  $('#back').onclick = () => go('pages');
+  if (!isNew) $('#del').onclick = async () => { if (confirm('حذف الصفحة؟')) { await api('/pages/' + pg.id, { method: 'DELETE' }); go('pages'); } };
+  $('#pgf').onsubmit = async e => {
+    e.preventDefault(); const f = e.target;
+    const body = { title_ar: f.title_ar.value, title_en: f.title_en.value, body_ar: f.body_ar.value, body_en: f.body_en.value, visible: f.visible.checked, sort: f.sort.value };
+    try { await api(isNew ? '/pages' : '/pages/' + pg.id, { method: isNew ? 'POST' : 'PUT', body }); toast('تم الحفظ'); go('pages'); }
+    catch (ex) { toast(ex.message, true); }
+  };
+}
+
+// ------------------------------------------------------------- videos
+async function viewVideos() {
+  const [vids, products] = await Promise.all([api('/videos'), api('/products')]);
+  const opts = sel => `<option value="">بدون ربط</option>` + products.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>#${esc(p.code)} ${esc(p.name_ar)}</option>`).join('');
+  $('#main').innerHTML = `<div class="top"><h1>الفيديوهات</h1></div>
+    <form class="panel" id="vf" style="max-width:820px"><h3>+ فيديو جديد</h3>
+      <p class="help">الفيديوهات بتطلع بصفحة «فيديوهات» بالقائمة الجانبية، متل الريلز. الأفضل فيديو طولي (9:16) MP4 حتى 150 ميجا.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
+        <label class="field"><span>الفيديو</span><input class="input" type="file" name="video" accept="video/mp4,video/quicktime,video/webm" required></label>
+        <label class="field"><span>العنوان (اختياري)</span><input class="input" name="title_ar" placeholder="مثلاً: عباية سدرة بالحركة"></label>
+      </div>
+      <label class="field"><span>اربطيه بعباية (بيطلع زر «شوفي القطعة»)</span><select class="input" name="product_id">${opts(null)}</select></label>
+      <button class="btn dark" id="up">رفع الفيديو</button>
+    </form>
+    <div class="orders" id="vl">${vids.map(v => `<div class="order" data-id="${v.id}" style="${v.visible ? '' : 'opacity:.6'}">
+      <video src="${esc(v.url)}#t=0.1" preload="metadata" controls playsinline style="width:100%;aspect-ratio:9/12;object-fit:cover;border-radius:12px;background:#000"></video>
+      <input class="input" name="title_ar" value="${esc(v.title_ar)}" placeholder="العنوان">
+      <select class="input" name="product_id">${opts(v.product_id)}</select>
+      <div class="acts" style="justify-content:space-between;align-items:center">
+        <label style="display:flex;gap:8px;align-items:center;font-weight:700;font-size:13px"><span class="switch"><input type="checkbox" name="visible" ${v.visible ? 'checked' : ''}><span></span></span>ظاهر</label>
+        <span><button class="btn ghost" data-save style="padding:8px 14px;font-size:13px">حفظ</button>
+        <button class="btn ghost" data-del style="padding:8px 14px;font-size:13px;color:var(--bad)">حذف</button></span>
+      </div></div>`).join('')}</div>`;
+  $('#vf').onsubmit = async e => {
+    e.preventDefault(); const btn = $('#up'); btn.disabled = true; btn.textContent = 'جاري الرفع…';
+    try { await api('/videos', { method: 'POST', body: new FormData(e.target) }); toast('تم رفع الفيديو 🎬'); viewVideos(); }
+    catch (ex) { toast(ex.message, true); btn.disabled = false; btn.textContent = 'رفع الفيديو'; }
+  };
+  $('#vl').onclick = async e => {
+    const c = e.target.closest('.order'); if (!c) return;
+    const v = vids.find(x => x.id == c.dataset.id);
+    try {
+      if (e.target.closest('[data-save]')) {
+        await api('/videos/' + v.id, { method: 'PUT', body: { title_ar: $('[name=title_ar]', c).value, title_en: v.title_en, product_id: $('[name=product_id]', c).value, visible: $('[name=visible]', c).checked, sort: v.sort } });
+        toast('تم الحفظ'); viewVideos();
+      }
+      if (e.target.closest('[data-del]') && confirm('حذف الفيديو؟')) { await api('/videos/' + v.id, { method: 'DELETE' }); viewVideos(); }
+    } catch (ex) { toast(ex.message, true); }
+  };
+}
+
 // ------------------------------------------------------------- settings
 async function viewSettings() {
   const s = SETTINGS = await api('/settings');
@@ -349,10 +451,12 @@ async function viewSettings() {
       </div>
     </div>
     <div>
-      <div class="panel"><h3>🏠 نصوص الصفحة الرئيسية</h3>
-        ${F('announcement_ar', 'الشريط العلوي')}${F('hero_title_ar', 'العنوان')}${F('hero_sub_ar', 'الجملة تحت العنوان', { area: 1 })}
+      <div class="panel"><h3>🏠 شاشة الترحيب والنصوص</h3>
+        ${F('hero_title_ar', 'العبارة تحت الشعار (شاشة الترحيب)')}${F('hero_sub_ar', 'الجملة الصغيرة تحتها', { area: 1 })}
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${F('hero_button_ar', 'نص الزر')}${F('collection_title_ar', 'عنوان قسم العبايات')}</div>
+        ${F('announcement_ar', 'الشريط العلوي')}
         <details><summary style="cursor:pointer;font-weight:700;color:var(--brown);margin-bottom:10px">English</summary>
-          ${F('announcement_en', 'Top bar', { dir: 'ltr' })}${F('hero_title_en', 'Title', { dir: 'ltr' })}${F('hero_sub_en', 'Subtitle', { dir: 'ltr', area: 1 })}</details>
+          ${F('announcement_en', 'Top bar', { dir: 'ltr' })}${F('hero_title_en', 'Tagline', { dir: 'ltr' })}${F('hero_sub_en', 'Subtitle', { dir: 'ltr', area: 1 })}${F('hero_button_en', 'Button', { dir: 'ltr' })}${F('collection_title_en', 'Collection title', { dir: 'ltr' })}</details>
       </div>
       <div class="panel"><h3>⚙️ عام</h3>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${F('currency', 'رمز العملة')}${F('order_prefix', 'بادئة رقم الطلب', { dir: 'ltr' })}</div>

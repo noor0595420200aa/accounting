@@ -17,23 +17,25 @@
   const avail = p.sizes.filter(s => s.available);
   if (avail.length === 1) size = avail[0].size;
 
-  const slides = p.images.length
-    ? p.images.map((src, i) => `<img src="${esc(src)}" alt="${esc(name)}" ${i ? 'loading="lazy"' : ''}>`).join('')
-    : `<div class="placeholder"><img src="/img/logo-mark-brown.png" alt=""></div>`;
+  const imgs = p.images.length ? p.images : ['/img/logo-mark-brown.png'];
+  const slides = imgs.map((src, i) => `<div class="slide" data-i="${i}"><img src="${esc(src)}" alt="${esc(name)}" ${i > 1 ? 'loading="lazy"' : ''}
+    ${p.images.length ? '' : 'style="object-fit:contain;padding:30%;opacity:.3"'}></div>`).join('');
+  const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
+  const guide = STORE.pages.find(x => x.slug === 'size-guide');
 
   $('#main').innerHTML = `
   <div class="pwrap">
-    <div class="gal">
-      <div class="slides" id="slides">${slides}</div>
-      ${p.images.length > 1 ? `<div class="dots" id="dots">${p.images.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>
-      <div class="thumbs" id="thumbs">${p.images.map((src, i) => `<button class="${i ? '' : 'on'}" data-i="${i}"><img src="${esc(src)}" alt=""></button>`).join('')}</div>` : ''}
+    <div class="gal" id="gal">
+      <div class="stage3d" id="stage">${slides}</div>
+      ${imgs.length > 1 ? `<button class="nav-arrow prev" id="prev" aria-label="previous">${arrow}</button><button class="nav-arrow next" id="next" aria-label="next">${arrow}</button>
+        <div class="dots" id="dots">${imgs.map((_, i) => `<i class="${i ? '' : 'on'}"></i>`).join('')}</div>` : ''}
     </div>
     <div class="info">
-      ${cat ? `<div class="crumb"><a href="/?c=${cat.id}">${esc(loc(cat, 'name'))}</a></div>` : ''}
+      <div class="crumb"><b>${T.piece_no}: <bdi>#${esc(p.code)}</bdi></b>${cat ? `<a href="/?c=${cat.id}#collection">${esc(loc(cat, 'name'))}</a>` : ''}</div>
       <h1>${esc(name)}</h1>
-      <div class="price">${price(p.price)}</div>
+      <div class="prices">${priceHtml(p).replace(/^<span class="prices">|<\/span>$/g, '')}${p.discount ? `<span class="off">${T.off} ${p.discount}%</span>` : ''}</div>
       ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
-      <div class="lbl">${T.available_sizes}</div>
+      <div class="lbl">${T.available_sizes}${guide ? `<a href="/page/size-guide">${esc(loc(guide, 'title'))}</a>` : ''}</div>
       <div class="sizes" id="sizes"></div>
       ${p.sizes.some(s => !s.available) ? `<div class="hint">${T.size_hint}</div>` : ''}
       <div class="buybar"><button class="btn wa block" id="orderBtn" ${p.sold_out ? 'disabled' : ''}>${ICONS.wa}${p.sold_out ? T.sold_out : T.order_wa}</button></div>
@@ -47,22 +49,40 @@
   drawSizes($('#sizes'));
   $('#sizes').onclick = e => { const b = e.target.closest('.size'); if (!b || b.disabled) return; size = b.dataset.s; drawSizes($('#sizes')); };
 
-  // gallery
-  const sl = $('#slides');
-  if (p.images.length > 1) {
-    sl.addEventListener('scroll', () => {
-      const i = Math.round(Math.abs(sl.scrollLeft) / sl.clientWidth);
-      document.querySelectorAll('#dots i').forEach((d, j) => d.classList.toggle('on', i === j));
-      document.querySelectorAll('#thumbs button').forEach((d, j) => d.classList.toggle('on', i === j));
-    }, { passive: true });
-    $('#thumbs').onclick = e => {
-      const b = e.target.closest('button'); if (!b) return;
-      const dir = getComputedStyle(sl).direction === 'rtl' ? -1 : 1;
-      sl.scrollTo({ left: dir * b.dataset.i * sl.clientWidth, behavior: 'smooth' });
-    };
+  // 3D coverflow gallery
+  let cur = 0;
+  const rtl = document.documentElement.dir === 'rtl';
+  const slideEls = [...document.querySelectorAll('.slide')];
+  const layout = () => {
+    slideEls.forEach((el, i) => {
+      const d = i - cur, a = Math.abs(d), side = (rtl ? -1 : 1) * Math.sign(d);
+      el.style.transform = d === 0 ? 'translateZ(0)' : `translateX(${side * (52 + a * 8)}%) translateZ(${-140 - a * 60}px) rotateY(${-side * 42}deg)`;
+      el.style.opacity = a > 2 ? 0 : a === 0 ? 1 : .8;
+      el.style.filter = d === 0 ? 'none' : 'brightness(.88) saturate(.85)';
+      el.style.zIndex = 10 - a;
+      el.style.pointerEvents = a > 2 ? 'none' : 'auto';
+    });
+    document.querySelectorAll('#dots i').forEach((d, j) => d.classList.toggle('on', j === cur));
+  };
+  const go = i => { cur = Math.max(0, Math.min(slideEls.length - 1, i)); layout(); };
+  layout();
+  if (slideEls.length > 1) {
+    $('#next').onclick = () => go(cur + 1 > slideEls.length - 1 ? 0 : cur + 1);
+    $('#prev').onclick = () => go(cur - 1 < 0 ? slideEls.length - 1 : cur - 1);
+    $('#stage').onclick = e => { const sl = e.target.closest('.slide'); if (sl && +sl.dataset.i !== cur) go(+sl.dataset.i); };
+    let x0 = null;
+    const gal = $('#gal');
+    gal.addEventListener('pointerdown', e => { x0 = e.clientX; });
+    gal.addEventListener('pointerup', e => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) go(cur + ((dx < 0) !== rtl ? 1 : -1));
+    });
+    addEventListener('keydown', e => { if (e.key === 'ArrowLeft') go(cur + (rtl ? 1 : -1)); if (e.key === 'ArrowRight') go(cur + (rtl ? -1 : 1)); });
   }
 
   $('#orderBtn').onclick = () => openSheet();
+  if (matchMedia('(max-width: 859px)').matches) $('#floats')?.classList.add('raised');
 
   function openSheet() {
     let qty = 1;
@@ -73,7 +93,7 @@
     bg.innerHTML = `<form class="sheet" novalidate>
       <div class="grab"></div>
       <div class="mini"><div class="th">${p.images[0] ? `<img src="${esc(p.images[0])}" alt="">` : ''}</div>
-        <div><b>${esc(name)}</b><span style="color:var(--brown);font-weight:800">${price(p.price)}</span></div>
+        <div><b>${esc(name)}</b><small>${T.piece_no}: #${esc(p.code)}</small>${priceHtml(p)}</div>
         <button type="button" class="icon-btn x" aria-label="close">${ICONS.close}</button></div>
       <div class="lbl">${T.pick_size}</div><div class="sizes" id="sheetSizes"></div>
       <div class="lbl">${T.qty}</div>
@@ -101,6 +121,7 @@
       const z = zones.find(z => String(z.id) === f.zone_id.value) || { fee: 0 };
       const sub = p.price * qty;
       $('#sum', bg).innerHTML = `<div><span>${T.subtotal} × ${qty}</span><span>${price(sub)}</span></div>
+        ${p.old_price ? `<div class="save"><span>${T.you_save}</span><span>${price((p.old_price - p.price) * qty)}</span></div>` : ''}
         <div><span>${T.delivery}</span><span>${price(z.fee)}</span></div>
         <div class="t"><span>${T.total}</span><span>${price(sub + z.fee)}</span></div>`;
     };

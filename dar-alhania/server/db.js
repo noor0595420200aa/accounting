@@ -62,7 +62,33 @@ CREATE TABLE IF NOT EXISTS order_items (
   name TEXT NOT NULL, size TEXT NOT NULL, qty INTEGER NOT NULL, price REAL NOT NULL
 );
 CREATE INDEX IF NOT EXISTS idx_orders_status ON orders(status);
+CREATE TABLE IF NOT EXISTS pages (
+  id INTEGER PRIMARY KEY, slug TEXT UNIQUE NOT NULL,
+  title_ar TEXT NOT NULL, title_en TEXT NOT NULL DEFAULT '',
+  body_ar TEXT NOT NULL DEFAULT '', body_en TEXT NOT NULL DEFAULT '',
+  visible INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0
+);
+CREATE TABLE IF NOT EXISTS videos (
+  id INTEGER PRIMARY KEY, file TEXT NOT NULL,
+  title_ar TEXT NOT NULL DEFAULT '', title_en TEXT NOT NULL DEFAULT '',
+  product_id INTEGER REFERENCES products(id) ON DELETE SET NULL,
+  visible INTEGER NOT NULL DEFAULT 1, sort INTEGER NOT NULL DEFAULT 0,
+  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
 `);
+
+// ---- migrations for databases created by earlier versions
+const cols = t => db.prepare(`PRAGMA table_info(${t})`).all().map(c => c.name);
+if (!cols('products').includes('code')) db.exec('ALTER TABLE products ADD COLUMN code TEXT');
+if (!cols('products').includes('sale_price')) db.exec('ALTER TABLE products ADD COLUMN sale_price REAL');
+if (!cols('order_items').includes('code')) db.exec("ALTER TABLE order_items ADD COLUMN code TEXT NOT NULL DEFAULT ''");
+db.exec('CREATE UNIQUE INDEX IF NOT EXISTS idx_products_code ON products(code)');
+// give every piece a number (101, 102, ...) so customers and the owner can refer to it
+for (const p of db.prepare("SELECT id FROM products WHERE code IS NULL OR code = '' ORDER BY id").all()) {
+  const next = (db.prepare("SELECT MAX(CAST(code AS INTEGER)) m FROM products WHERE code GLOB '[0-9]*'").get().m || 100) + 1;
+  db.prepare('UPDATE products SET code = ? WHERE id = ?').run(String(next), p.id);
+}
+
 
 const DEFAULT_SETTINGS = {
   store_name_ar: 'دار الهنية',
@@ -74,10 +100,14 @@ const DEFAULT_SETTINGS = {
   currency_code: 'ILS',
   announcement_ar: 'توصيل لكل المناطق 🤍 الدفع عند الاستلام',
   announcement_en: 'Delivery everywhere 🤍 Cash on delivery',
-  hero_title_ar: 'معرض العبايات',
-  hero_title_en: 'The Abaya Collection',
-  hero_sub_ar: 'اختاري العباية والمقاس، والطلب بيوصلنا على الواتساب',
-  hero_sub_en: 'Pick your abaya and size, your order reaches us on WhatsApp',
+  hero_title_ar: 'أناقتكِ… بلمسة هنيّة',
+  hero_title_en: 'Your elegance, the Hania way',
+  hero_sub_ar: 'عبايات ناعمة وراقية بتشبهك، لكل يوم ولكل مناسبة 🤍',
+  hero_sub_en: 'Soft, graceful abayas made for you, for every day and every occasion 🤍',
+  hero_button_ar: 'تصفّحي العبايات',
+  hero_button_en: 'Browse the collection',
+  collection_title_ar: 'تشكيلتنا',
+  collection_title_en: 'Our Collection',
   order_prefix: 'DH-',
   country_code: '970',     // used to turn local numbers (059...) into WhatsApp links
 };
@@ -89,6 +119,14 @@ if (!db.prepare('SELECT COUNT(*) c FROM zones').get().c) {
   const z = db.prepare('INSERT INTO zones (name_ar, name_en, fee, sort) VALUES (?, ?, ?, ?)');
   [['الضفة الغربية', 'West Bank', 20], ['القدس', 'Jerusalem', 30], ['الداخل (أراضي 48)', 'Inside 48', 70]]
     .forEach((r, i) => z.run(r[0], r[1], r[2], i));
+}
+// starter pages (hidden until the owner reviews them in the admin panel)
+if (!db.prepare('SELECT COUNT(*) c FROM pages').get().c) {
+  const pg = db.prepare('INSERT INTO pages (slug, title_ar, title_en, body_ar, body_en, visible, sort) VALUES (?, ?, ?, ?, ?, 0, ?)');
+  pg.run('size-guide', 'دليل المقاسات', 'Size guide',
+    'اكتبي هون الطول والعرض لكل مقاس عندك، مثلاً:\n\nXS — الطول ...\nS — الطول ...\nM — الطول ...\nL — الطول ...\nXL — الطول ...\nXXL — الطول ...\nXXXL — الطول ...\n\nإذا محتارة بالمقاس راسلينا على الواتساب ومنساعدك 🤍', '', 0);
+  pg.run('delivery', 'التوصيل والاستبدال', 'Delivery & exchange', 'اكتبي هون مدة التوصيل وسياسة الاستبدال عندك.', '', 1);
+  pg.run('about', 'من نحن', 'About us', 'اكتبي هون قصة دار الهنية 🤍', '', 2);
 }
 if (!db.prepare('SELECT COUNT(*) c FROM categories').get().c) {
   const c = db.prepare('INSERT INTO categories (name_ar, name_en, sort) VALUES (?, ?, ?)');

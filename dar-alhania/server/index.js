@@ -52,11 +52,15 @@ function productImages(id) {
     .map(i => ({ id: i.id, url: '/uploads/' + i.file }));
 }
 // what customers may see: sizes with availability, no exact stock except "last pieces"
+const onSale = p => p.sale_price != null && p.sale_price > 0 && p.sale_price < p.price;
+const finalPrice = p => onSale(p) ? p.sale_price : p.price;
 function publicProduct(p, full = false) {
   const sizes = productSizes(p.id).map(s => ({ size: s.size, available: s.stock > 0, low: s.stock > 0 && s.stock <= 2 }));
   const images = productImages(p.id).map(i => i.url);
   const out = {
-    slug: p.slug, name_ar: p.name_ar, name_en: p.name_en, price: p.price, badge: p.badge,
+    slug: p.slug, code: p.code, name_ar: p.name_ar, name_en: p.name_en, badge: p.badge,
+    price: finalPrice(p), old_price: onSale(p) ? p.price : null,
+    discount: onSale(p) ? Math.round((1 - p.sale_price / p.price) * 100) : 0,
     category_id: p.category_id, images: full ? images : images.slice(0, 2), sizes,
     sold_out: !sizes.some(s => s.available),
   };
@@ -111,6 +115,7 @@ function orderMessage(order, items, s) {
     : [`مرحباً ${s.store_name_ar} 🤍 بدي أطلب:`, `🧾 رقم الطلب: *${order.code}*`, ''];
   for (const it of items) {
     lines.push(`🛍️ *${it.name}*`);
+    if (it.code) lines.push(en ? `🔖 Piece no.: *${it.code}*` : `🔖 رقم القطعة: *${it.code}*`);
     lines.push(en ? `📏 Size: ${it.size}  ·  Qty: ${it.qty}` : `📏 المقاس: ${it.size}  ·  الكمية: ${it.qty}`);
     lines.push(`💰 ${money(it.price * it.qty)} ${cur}`);
     if (it.link) lines.push(`🔗 ${it.link}`);
@@ -129,7 +134,8 @@ const waLink = (number, text) => number ? `https://wa.me/${number.replace(/\D/g,
 
 // ================================================================ PUBLIC API
 const PUBLIC_SETTINGS = ['store_name_ar', 'store_name_en', 'whatsapp', 'instagram', 'meta_pixel_id', 'currency',
-  'announcement_ar', 'announcement_en', 'hero_title_ar', 'hero_title_en', 'hero_sub_ar', 'hero_sub_en'];
+  'announcement_ar', 'announcement_en', 'hero_title_ar', 'hero_title_en', 'hero_sub_ar', 'hero_sub_en',
+  'hero_button_ar', 'hero_button_en', 'collection_title_ar', 'collection_title_en'];
 
 app.get('/api/store', (req, res) => {
   const s = getSettings();
@@ -138,6 +144,9 @@ app.get('/api/store', (req, res) => {
     categories: db.prepare(`SELECT c.id, c.name_ar, c.name_en FROM categories c
       WHERE EXISTS (SELECT 1 FROM products p WHERE p.category_id = c.id AND p.visible = 1) ORDER BY c.sort, c.id`).all(),
     zones: db.prepare('SELECT id, name_ar, name_en, fee FROM zones WHERE active = 1 ORDER BY sort, id').all(),
+    pages: db.prepare('SELECT slug, title_ar, title_en FROM pages WHERE visible = 1 ORDER BY sort, id').all(),
+    has_videos: !!db.prepare('SELECT 1 FROM videos WHERE visible = 1 LIMIT 1').get(),
+    has_sale: !!db.prepare('SELECT 1 FROM products WHERE visible = 1 AND sale_price > 0 AND sale_price < price LIMIT 1').get(),
   });
 });
 
@@ -159,7 +168,7 @@ const placeOrder = db.transaction((input) => {
   if (row.stock < qty) throw new HttpError(409, 'out_of_stock');
   db.prepare('UPDATE product_sizes SET stock = stock - ? WHERE product_id = ? AND size = ?').run(qty, product.id, size);
 
-  const subtotal = money(product.price * qty), fee = money(zone.fee);
+  const subtotal = money(finalPrice(product) * qty), fee = money(zone.fee);
   const zoneName = input.lang === 'en' && zone.name_en ? zone.name_en : zone.name_ar;
   const info = db.prepare(`INSERT INTO orders (code, name, phone, zone_id, zone_name, address, note, subtotal, delivery_fee, total, lang)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`).run('tmp-' + crypto.randomUUID(), input.name, input.phone, zone.id, zoneName,
@@ -167,8 +176,8 @@ const placeOrder = db.transaction((input) => {
   const code = (getSettings().order_prefix || 'DH-') + (1000 + Number(info.lastInsertRowid));
   db.prepare('UPDATE orders SET code = ? WHERE id = ?').run(code, info.lastInsertRowid);
   const name = input.lang === 'en' && product.name_en ? product.name_en : product.name_ar;
-  db.prepare('INSERT INTO order_items (order_id, product_id, name, size, qty, price) VALUES (?, ?, ?, ?, ?, ?)')
-    .run(info.lastInsertRowid, product.id, name, size, qty, product.price);
+  db.prepare('INSERT INTO order_items (order_id, product_id, code, name, size, qty, price) VALUES (?, ?, ?, ?, ?, ?, ?)')
+    .run(info.lastInsertRowid, product.id, product.code || '', name, size, qty, finalPrice(product));
   return db.prepare('SELECT * FROM orders WHERE id = ?').get(info.lastInsertRowid);
 });
 
@@ -195,6 +204,17 @@ app.post('/api/orders', wrap((req, res) => {
   res.status(201).json({ code: order.code, total: order.total, message, whatsapp_url: waLink(s.whatsapp, message) });
 }));
 
+app.get('/api/pages/:slug', wrap((req, res) => {
+  const p = db.prepare('SELECT slug, title_ar, title_en, body_ar, body_en FROM pages WHERE slug = ? AND visible = 1').get(req.params.slug);
+  if (!p) throw new HttpError(404, 'not_found');
+  res.json(p);
+}));
+app.get('/api/videos', (req, res) => {
+  res.json(db.prepare(`SELECT v.id, v.file, v.title_ar, v.title_en, p.slug, p.code FROM videos v
+    LEFT JOIN products p ON p.id = v.product_id AND p.visible = 1 WHERE v.visible = 1 ORDER BY v.sort, v.id DESC`).all()
+    .map(v => ({ id: v.id, url: '/uploads/' + v.file, title_ar: v.title_ar, title_en: v.title_en, product: v.slug || null, code: v.code || null })));
+});
+
 app.get('/api/track', wrap((req, res) => {
   limit('track:' + req.ip, 30, 6e5);
   const code = str(req.query.code, 30).toUpperCase().replace(/\s/g, '');
@@ -205,7 +225,7 @@ app.get('/api/track', wrap((req, res) => {
   res.json({
     code: o.code, status: o.status, created_at: o.created_at, updated_at: o.updated_at,
     subtotal: o.subtotal, delivery_fee: o.delivery_fee, total: o.total, zone_name: o.zone_name,
-    items: db.prepare('SELECT name, size, qty, price FROM order_items WHERE order_id = ?').all(o.id),
+    items: db.prepare('SELECT code, name, size, qty, price FROM order_items WHERE order_id = ?').all(o.id),
   });
 }));
 
@@ -213,13 +233,13 @@ app.get('/api/track', wrap((req, res) => {
 app.get('/feed/meta.csv', (req, res) => {
   const s = getSettings(), base = baseUrl(req);
   const q = v => `"${String(v ?? '').replace(/"/g, '""').replace(/\r?\n/g, ' ')}"`;
-  const rows = [['id', 'title', 'description', 'availability', 'condition', 'price', 'link', 'image_link', 'additional_image_link', 'brand']];
+  const rows = [['id', 'title', 'description', 'availability', 'condition', 'price', 'sale_price', 'link', 'image_link', 'additional_image_link', 'brand']];
   for (const p of db.prepare('SELECT * FROM products WHERE visible = 1 ORDER BY sort, id DESC').all()) {
     const imgs = productImages(p.id).map(i => base + i.url);
     if (!imgs.length) continue;
     const inStock = db.prepare('SELECT SUM(stock) n FROM product_sizes WHERE product_id = ?').get(p.id).n > 0;
-    rows.push([p.slug, p.name_ar, p.desc_ar || p.name_ar, inStock ? 'in stock' : 'out of stock', 'new',
-      `${p.price.toFixed(2)} ${s.currency_code || 'ILS'}`, `${base}/p/${p.slug}`, imgs[0], imgs.slice(1, 10).join(','), s.store_name_en]);
+    rows.push([p.code || p.slug, `${p.name_ar} #${p.code}`, p.desc_ar || p.name_ar, inStock ? 'in stock' : 'out of stock', 'new',
+      `${p.price.toFixed(2)} ${s.currency_code || 'ILS'}`, onSale(p) ? `${p.sale_price.toFixed(2)} ${s.currency_code || 'ILS'}` : '', `${base}/p/${p.slug}`, imgs[0], imgs.slice(1, 10).join(','), s.store_name_en]);
   }
   res.type('text/csv; charset=utf-8').send('﻿' + rows.map(r => r.map(q).join(',')).join('\n'));
 });
@@ -320,17 +340,26 @@ function readProduct(b) {
   const p = {
     name_ar: str(b.name_ar, 120), name_en: str(b.name_en, 120),
     desc_ar: str(b.desc_ar, 3000), desc_en: str(b.desc_en, 3000),
-    price: money(num(b.price)), category_id: b.category_id ? num(b.category_id) : null,
+    price: money(num(b.price)),
+    sale_price: b.sale_price === '' || b.sale_price == null ? null : money(num(b.sale_price)),
+    code: str(b.code, 20).replace(/^#/, ''),
+    category_id: b.category_id ? num(b.category_id) : null,
     badge: ['', 'new', 'best', 'sale', 'limited'].includes(b.badge) ? b.badge : '',
     visible: b.visible === false || b.visible === 0 ? 0 : 1, sort: Math.floor(num(b.sort)) || 0,
   };
   if (!p.name_ar) throw new HttpError(400, 'name_required');
   if (!(p.price >= 0)) throw new HttpError(400, 'invalid_price');
+  if (p.sale_price != null && !(p.sale_price > 0 && p.sale_price < p.price)) throw new HttpError(400, 'invalid_sale_price');
   if (p.category_id && !db.prepare('SELECT 1 FROM categories WHERE id = ?').get(p.category_id)) p.category_id = null;
   const seen = new Set();
   const sizes = (Array.isArray(b.sizes) ? b.sizes : []).map(s => ({ size: str(s.size, 20), stock: Math.max(0, Math.floor(num(s.stock)) || 0) }))
     .filter(s => s.size && !seen.has(s.size) && seen.add(s.size));
   return { p, sizes };
+}
+function pieceCode(code, exceptId = 0) {
+  if (!code) return String((db.prepare("SELECT MAX(CAST(code AS INTEGER)) m FROM products WHERE code GLOB '[0-9]*'").get().m || 100) + 1);
+  if (db.prepare('SELECT 1 FROM products WHERE code = ? AND id != ?').get(code, exceptId)) throw new HttpError(409, 'code_taken');
+  return code;
 }
 const saveSizes = (id, sizes) => {
   db.prepare('DELETE FROM product_sizes WHERE product_id = ?').run(id);
@@ -342,8 +371,8 @@ admin.post('/products', wrap((req, res) => {
   const { p, sizes } = readProduct(req.body || {});
   const id = db.transaction(() => {
     const slug = uniqueSlug(slugify(p.name_en) || slugify(str(req.body.slug, 80)));
-    const info = db.prepare(`INSERT INTO products (slug, name_ar, name_en, desc_ar, desc_en, price, category_id, badge, visible, sort)
-      VALUES (@slug, @name_ar, @name_en, @desc_ar, @desc_en, @price, @category_id, @badge, @visible, @sort)`).run({ ...p, slug });
+    const info = db.prepare(`INSERT INTO products (slug, code, name_ar, name_en, desc_ar, desc_en, price, sale_price, category_id, badge, visible, sort)
+      VALUES (@slug, @code, @name_ar, @name_en, @desc_ar, @desc_en, @price, @sale_price, @category_id, @badge, @visible, @sort)`).run({ ...p, slug, code: pieceCode(p.code) });
     saveSizes(info.lastInsertRowid, sizes);
     return info.lastInsertRowid;
   })();
@@ -355,8 +384,9 @@ admin.put('/products/:id', wrap((req, res) => {
   if (!old) throw new HttpError(404, 'not_found');
   const { p, sizes } = readProduct(req.body || {});
   db.transaction(() => {
-    db.prepare(`UPDATE products SET name_ar=@name_ar, name_en=@name_en, desc_ar=@desc_ar, desc_en=@desc_en, price=@price,
-      category_id=@category_id, badge=@badge, visible=@visible, sort=@sort WHERE id=@id`).run({ ...p, id: old.id });
+    db.prepare(`UPDATE products SET code=@code, name_ar=@name_ar, name_en=@name_en, desc_ar=@desc_ar, desc_en=@desc_en, price=@price,
+      sale_price=@sale_price, category_id=@category_id, badge=@badge, visible=@visible, sort=@sort WHERE id=@id`)
+      .run({ ...p, code: p.code ? pieceCode(p.code, old.id) : old.code, id: old.id });
     if (Array.isArray(req.body.sizes)) saveSizes(old.id, sizes);
   })();
   res.json(adminProduct(db.prepare('SELECT * FROM products WHERE id = ?').get(old.id)));
@@ -439,9 +469,67 @@ function simpleCrud(table, fields) {
 admin.use('/categories', simpleCrud('categories', { name_ar: 'str', name_en: 'str', sort: 'num' }));
 admin.use('/zones', simpleCrud('zones', { name_ar: 'str', name_en: 'str', fee: 'num', sort: 'num', active: 'bool' }));
 
+// ---- pages (side menu)
+admin.get('/pages', (req, res) => res.json(db.prepare('SELECT * FROM pages ORDER BY sort, id').all()));
+function readPage(b) {
+  const p = { title_ar: str(b.title_ar, 120), title_en: str(b.title_en, 120), body_ar: str(b.body_ar, 20000), body_en: str(b.body_en, 20000),
+    visible: b.visible === false ? 0 : 1, sort: Math.floor(num(b.sort)) || 0 };
+  if (!p.title_ar) throw new HttpError(400, 'name_required');
+  return p;
+}
+admin.post('/pages', wrap((req, res) => {
+  const p = readPage(req.body || {});
+  let slug = slugify(p.title_en) || 'page-' + crypto.randomBytes(3).toString('hex');
+  for (let i = 2; db.prepare('SELECT 1 FROM pages WHERE slug = ?').get(slug); i++) slug = `${slugify(p.title_en) || 'page'}-${i}`;
+  const info = db.prepare(`INSERT INTO pages (slug, title_ar, title_en, body_ar, body_en, visible, sort)
+    VALUES (@slug, @title_ar, @title_en, @body_ar, @body_en, @visible, @sort)`).run({ ...p, slug });
+  res.status(201).json(db.prepare('SELECT * FROM pages WHERE id = ?').get(info.lastInsertRowid));
+}));
+admin.put('/pages/:id', wrap((req, res) => {
+  const r = db.prepare(`UPDATE pages SET title_ar=@title_ar, title_en=@title_en, body_ar=@body_ar, body_en=@body_en, visible=@visible, sort=@sort
+    WHERE id=@id`).run({ ...readPage(req.body || {}), id: req.params.id });
+  if (!r.changes) throw new HttpError(404, 'not_found');
+  res.json(db.prepare('SELECT * FROM pages WHERE id = ?').get(req.params.id));
+}));
+admin.delete('/pages/:id', (req, res) => { db.prepare('DELETE FROM pages WHERE id = ?').run(req.params.id); res.json({ ok: true }); });
+
+// ---- videos
+const VIDEO_TYPES = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov' };
+const videoUpload = multer({
+  storage: multer.diskStorage({ destination: UPLOAD_DIR, filename: (req, file, cb) => cb(null, 'v-' + crypto.randomBytes(12).toString('hex') + VIDEO_TYPES[file.mimetype]) }),
+  limits: { fileSize: 150 * 1024 * 1024, files: 1 },
+  fileFilter: (req, file, cb) => cb(VIDEO_TYPES[file.mimetype] ? null : new HttpError(400, 'invalid_video_type'), !!VIDEO_TYPES[file.mimetype]),
+});
+const videoRow = v => ({ ...v, visible: !!v.visible, url: '/uploads/' + v.file });
+admin.get('/videos', (req, res) => res.json(db.prepare('SELECT * FROM videos ORDER BY sort, id DESC').all().map(videoRow)));
+admin.post('/videos', videoUpload.single('video'), wrap((req, res) => {
+  if (!req.file) throw new HttpError(400, 'video_required');
+  const b = req.body || {};
+  const pid = num(b.product_id);
+  const info = db.prepare('INSERT INTO videos (file, title_ar, title_en, product_id) VALUES (?, ?, ?, ?)')
+    .run(req.file.filename, str(b.title_ar, 120), str(b.title_en, 120), pid && db.prepare('SELECT 1 FROM products WHERE id = ?').get(pid) ? pid : null);
+  res.status(201).json(videoRow(db.prepare('SELECT * FROM videos WHERE id = ?').get(info.lastInsertRowid)));
+}));
+admin.put('/videos/:id', wrap((req, res) => {
+  const b = req.body || {}, pid = num(b.product_id);
+  const r = db.prepare('UPDATE videos SET title_ar = ?, title_en = ?, product_id = ?, visible = ?, sort = ? WHERE id = ?')
+    .run(str(b.title_ar, 120), str(b.title_en, 120), pid && db.prepare('SELECT 1 FROM products WHERE id = ?').get(pid) ? pid : null,
+      b.visible === false ? 0 : 1, Math.floor(num(b.sort)) || 0, req.params.id);
+  if (!r.changes) throw new HttpError(404, 'not_found');
+  res.json(videoRow(db.prepare('SELECT * FROM videos WHERE id = ?').get(req.params.id)));
+}));
+admin.delete('/videos/:id', wrap((req, res) => {
+  const v = db.prepare('SELECT * FROM videos WHERE id = ?').get(req.params.id);
+  if (!v) throw new HttpError(404, 'not_found');
+  db.prepare('DELETE FROM videos WHERE id = ?').run(v.id);
+  fs.rm(path.join(UPLOAD_DIR, v.file), { force: true }, () => {});
+  res.json({ ok: true });
+}));
+
 // ---- settings
 const EDITABLE = ['store_name_ar', 'store_name_en', 'whatsapp', 'instagram', 'meta_pixel_id', 'currency', 'currency_code',
-  'announcement_ar', 'announcement_en', 'hero_title_ar', 'hero_title_en', 'hero_sub_ar', 'hero_sub_en', 'order_prefix', 'country_code'];
+  'announcement_ar', 'announcement_en', 'hero_title_ar', 'hero_title_en', 'hero_sub_ar', 'hero_sub_en', 'order_prefix', 'country_code',
+  'hero_button_ar', 'hero_button_en', 'collection_title_ar', 'collection_title_en'];
 admin.get('/settings', (req, res) => {
   const s = getSettings();
   res.json(Object.fromEntries(EDITABLE.map(k => [k, s[k] || ''])));
@@ -489,6 +577,12 @@ app.get('/p/:slug', page('product.html', {
   image: req => { const p = productBySlug(req); const i = p && productImages(p.id)[0]; return i ? i.url : '/img/og.png'; },
 }));
 app.get('/track', page('track.html'));
+app.get('/videos', page('videos.html'));
+const pageBySlug = req => db.prepare('SELECT * FROM pages WHERE slug = ? AND visible = 1').get(req.params.slug);
+app.get('/page/:slug', page('page.html', {
+  title: (req, s) => { const p = pageBySlug(req); return p ? `${p.title_ar} | ${s.store_name_ar}` : null; },
+  desc: (req, s) => { const p = pageBySlug(req); return p ? p.body_ar.slice(0, 160) : ''; },
+}));
 app.get('/admin', (req, res) => res.sendFile(path.join(PUBLIC_DIR, 'admin.html')));
 app.get('/robots.txt', (req, res) => res.type('text').send(`User-agent: *\nDisallow: /admin\nDisallow: /api/\n`));
 
@@ -497,7 +591,7 @@ app.use((req, res) => res.status(404).sendFile(path.join(PUBLIC_DIR, '404.html')
 
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, next) => {
-  if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'image_too_large' : 'upload_error' });
+  if (err instanceof multer.MulterError) return res.status(400).json({ error: err.code === 'LIMIT_FILE_SIZE' ? 'file_too_large' : 'upload_error' });
   if (err.type === 'entity.parse.failed') return res.status(400).json({ error: 'invalid_json' });
   if (!err.status) console.error(err);
   res.status(err.status || 500).json({ error: err.status ? err.message : 'server_error' });

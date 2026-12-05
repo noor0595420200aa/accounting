@@ -1,7 +1,9 @@
 /* Shared storefront code: language, store data, header/footer, helpers */
 const I18N = {
   ar: {
-    all: 'الكل', sizes: 'المقاسات', sold_out: 'نفدت الكمية', new: 'جديد', best: 'الأكثر طلباً', sale: 'تخفيض', limited: 'كمية محدودة',
+    all: 'الكل', sizes: 'المقاسات', menu: 'القائمة', collection: 'كل العبايات', offers: 'العروض 🔥', videos: 'فيديوهات', pages: 'صفحات',
+    piece_no: 'رقم القطعة', off: 'خصم', you_save: 'وفّرتي', size_guide: 'دليل المقاسات', see_piece: 'شوفي القطعة', no_videos: 'رح نضيف فيديوهات قريباً 🤍',
+    follow: 'تابعينا', browse: 'تصفّحي', categories: 'الأقسام', sold_out: 'نفدت الكمية', new: 'جديد', best: 'الأكثر طلباً', sale: 'تخفيض', limited: 'كمية محدودة',
     available_sizes: 'المقاسات المتوفرة', pick_size: 'اختاري المقاس', last_piece: 'آخر قطعة', size_hint: 'المقاس المشطوب خلصت كميته.',
     order_wa: 'اطلبي عبر واتساب', choose_size_first: 'اختاري المقاس أولاً', qty: 'الكمية', your_info: 'معلوماتك',
     name: 'الاسم', phone: 'رقم الهاتف / واتساب', area: 'المنطقة', address: 'العنوان بالتفصيل', note: 'ملاحظة', optional: '(اختياري)',
@@ -18,7 +20,9 @@ const I18N = {
       out_of_stock: 'للأسف هالمقاس خلص هلّق، اختاري مقاس ثاني', invalid_size: 'اختاري المقاس', too_many_requests: 'محاولات كثيرة، جربي بعد شوي', default: 'صار خطأ، جربي مرة ثانية' },
   },
   en: {
-    all: 'All', sizes: 'Sizes', sold_out: 'Sold out', new: 'New', best: 'Best seller', sale: 'Sale', limited: 'Limited',
+    all: 'All', sizes: 'Sizes', menu: 'Menu', collection: 'All abayas', offers: 'Offers 🔥', videos: 'Videos', pages: 'Pages',
+    piece_no: 'Piece no.', off: 'off', you_save: 'You save', size_guide: 'Size guide', see_piece: 'View piece', no_videos: 'Videos coming soon 🤍',
+    follow: 'Follow us', browse: 'Browse', categories: 'Categories', sold_out: 'Sold out', new: 'New', best: 'Best seller', sale: 'Sale', limited: 'Limited',
     available_sizes: 'Available sizes', pick_size: 'Pick your size', last_piece: 'Last one', size_hint: 'Crossed-out sizes are sold out.',
     order_wa: 'Order on WhatsApp', choose_size_first: 'Please pick a size first', qty: 'Quantity', your_info: 'Your details',
     name: 'Name', phone: 'Phone / WhatsApp', area: 'Area', address: 'Full address', note: 'Note', optional: '(optional)',
@@ -72,6 +76,13 @@ const ICONS = {
   box: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 3l8 4v10l-8 4-8-4V7z"/><path d="M4 7l8 4 8-4M12 11v10"/></svg>',
   back: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>',
   share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 12v7h16v-7M12 3v12M8 7l4-4 4 4"/></svg>',
+  menu: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h11M4 17h16"/></svg>',
+  grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="4" y="4" width="7" height="7" rx="1.5"/><rect x="13" y="4" width="7" height="7" rx="1.5"/><rect x="4" y="13" width="7" height="7" rx="1.5"/><rect x="13" y="13" width="7" height="7" rx="1.5"/></svg>',
+  fire: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M12 21c-4 0-7-2.7-7-6.5 0-3 2-5 3.5-6.5.3 2 1.5 3 2.5 3.5C11 8 12 5 14.5 3c.5 3 4.5 5.5 4.5 11 0 4-3 7-7 7z"/></svg>',
+  play: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M10 9l5 3-5 3z" fill="currentColor"/></svg>',
+  page: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5M9 13h7M9 17h5"/></svg>',
+  home: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><path d="M4 11l8-7 8 7v9H4z"/></svg>',
+  globe: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3.5 3 14.5 0 18M12 3c-3 3.5-3 14.5 0 18"/></svg>',
   close: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>',
 };
 
@@ -85,34 +96,88 @@ function switchLang() {
   const u = new URL(location.href); u.searchParams.delete('lang'); location.href = u;
 }
 
+function priceHtml(p) {
+  return `<span class="prices"><span class="now ${p.old_price ? 'sale' : ''}">${price(p.price)}</span>${p.old_price ? `<s>${price(p.old_price)}</s>` : ''}</span>`;
+}
+
 function renderChrome({ back = false } = {}) {
   const s = STORE.settings;
   const ann = loc(s, 'announcement');
-  const hdr = $('#hdr');
-  hdr.outerHTML = `
+  const langLabel = LANG === 'ar' ? 'EN' : 'ع';
+  $('#hdr').outerHTML = `
     ${ann ? `<div class="announce">${esc(ann)}</div>` : ''}
     <header class="hdr" id="hdr"><div class="hdr-in">
       <div class="side">
-        ${back ? `<a class="icon-btn" href="/" aria-label="${T.home}" style="${LANG === 'en' ? 'transform:scaleX(-1)' : ''}">${ICONS.back}</a>`
-               : `<button class="lang-btn" id="langBtn">${LANG === 'ar' ? 'EN' : 'ع'}</button>`}
+        <button class="icon-btn" id="menuBtn" aria-label="${T.menu}">${ICONS.menu}</button>
+        ${back ? `<a class="icon-btn" href="/#collection" aria-label="${T.home}" style="${LANG === 'en' ? 'transform:scaleX(-1)' : ''}">${ICONS.back}</a>` : ''}
       </div>
-      <a class="logo" href="/" aria-label="${esc(loc(s, 'store_name'))}"><img src="/img/logo-mark-brown.png" alt="${esc(loc(s, 'store_name'))}" width="60" height="46"></a>
+      <a class="logo" href="/" aria-label="${esc(loc(s, 'store_name'))}"><img src="/img/logo-mark-brown.png" alt="${esc(loc(s, 'store_name'))}" width="58" height="44"></a>
       <div class="side end">
         <a class="icon-btn" href="/track" aria-label="${T.track_order}" title="${T.track_order}">${ICONS.box}</a>
-        ${s.instagram ? `<a class="icon-btn" href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="${T.instagram}">${ICONS.ig}</a>` : ''}
-        ${back ? `<button class="lang-btn" id="langBtn">${LANG === 'ar' ? 'EN' : 'ع'}</button>` : ''}
+        <button class="lang-btn" id="langBtn">${langLabel}</button>
       </div>
     </div></header>`;
   $('#langBtn').onclick = switchLang;
   addEventListener('scroll', () => $('.hdr').classList.toggle('scrolled', scrollY > 10), { passive: true });
 
+  // side menu
+  const cats = STORE.categories.map(c => `<a class="lnk" href="/?c=${c.id}#collection">${ICONS.grid}${esc(loc(c, 'name'))}</a>`).join('');
+  const pages = STORE.pages.map(p => `<a class="lnk" href="/page/${encodeURIComponent(p.slug)}">${ICONS.page}${esc(loc(p, 'title'))}</a>`).join('');
+  document.body.insertAdjacentHTML('beforeend', `
+    <div class="drawer-bg" id="drawerBg"></div>
+    <aside class="drawer" id="drawer" aria-label="${T.menu}">
+      <div class="top"><img src="/img/logo-full-cream.png" alt=""><button class="icon-btn" id="drawerX" aria-label="close">${ICONS.close}</button></div>
+      <a class="lnk" href="/">${ICONS.home}${T.home}</a>
+      <a class="lnk" href="/#collection">${ICONS.grid}${T.collection}</a>
+      ${STORE.has_sale ? `<a class="lnk" href="/?c=sale#collection">${ICONS.fire}${T.offers}</a>` : ''}
+      ${STORE.has_videos ? `<a class="lnk" href="/videos">${ICONS.play}${T.videos}</a>` : ''}
+      <a class="lnk" href="/track">${ICONS.box}${T.track_order}</a>
+      ${cats ? `<h4>${T.categories}</h4>${cats}` : ''}
+      ${pages ? `<h4>${T.pages}</h4>${pages}` : ''}
+      <a class="lnk" href="#" id="drawerLang">${ICONS.globe}${LANG === 'ar' ? 'English' : 'العربية'}</a>
+      <div class="social">
+        ${s.instagram ? `<a class="lnk" href="${esc(s.instagram)}" target="_blank" rel="noopener">${ICONS.ig}</a>` : ''}
+        ${waUrl() ? `<a class="lnk" href="${waUrl()}" target="_blank" rel="noopener">${ICONS.wa}</a>` : ''}
+      </div>
+    </aside>
+    <div class="floats" id="floats">
+      ${s.instagram ? `<a class="igfab" href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="${T.instagram}">
+        <svg viewBox="0 0 24 24" stroke-width="2"><defs><linearGradient id="igg" x1="0" y1="1" x2="1" y2="0"><stop offset="0" stop-color="#f9a13a"/><stop offset=".5" stop-color="#e1306c"/><stop offset="1" stop-color="#833ab4"/></linearGradient></defs>
+        <rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.5" r=".6"/></svg></a>` : ''}
+      ${waUrl() ? `<a class="fab" href="${waUrl()}" target="_blank" rel="noopener" aria-label="${T.whatsapp}">${ICONS.wa}</a>` : ''}
+    </div>`);
+  const open = o => { $('#drawer').classList.toggle('open', o); $('#drawerBg').classList.toggle('open', o); document.body.style.overflow = o ? 'hidden' : ''; };
+  $('#menuBtn').onclick = () => open(true);
+  $('#drawerX').onclick = $('#drawerBg').onclick = () => open(false);
+  $('#drawer').addEventListener('click', e => { if (e.target.closest('a.lnk') && e.target.closest('a').getAttribute('href').startsWith('/')) open(false); });
+  $('#drawerLang').onclick = e => { e.preventDefault(); switchLang(); };
+  addEventListener('keydown', e => { if (e.key === 'Escape') open(false); });
+
   const ftr = $('#ftr');
   if (ftr) ftr.outerHTML = `<footer>
       <img src="/img/logo-full-cream.png" alt="" width="107" height="90">
       <nav><a href="/">${T.home}</a><a href="/track">${T.track_order}</a>
-        ${s.instagram ? `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">${T.instagram}</a>` : ''}
-        ${waUrl() ? `<a href="${waUrl()}" target="_blank" rel="noopener">${T.whatsapp}</a>` : ''}</nav>
+        ${STORE.has_videos ? `<a href="/videos">${T.videos}</a>` : ''}
+        ${STORE.pages.map(p => `<a href="/page/${encodeURIComponent(p.slug)}">${esc(loc(p, 'title'))}</a>`).join('')}
+        ${s.instagram ? `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">${T.instagram}</a>` : ''}</nav>
       <small>© ${new Date().getFullYear()} ${esc(loc(s, 'store_name'))} · ${T.rights}</small></footer>`;
+}
+
+// 3D reveal-on-scroll + pointer tilt for product cards
+function animateCards(root) {
+  const cards = [...root.querySelectorAll('.card')];
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -40px' });
+  cards.forEach((c, i) => { c.classList.add('reveal'); c.style.transitionDelay = (i % 4) * 70 + 'ms'; io.observe(c); });
+  if (!matchMedia('(hover: hover)').matches) return;
+  cards.forEach(c => {
+    c.addEventListener('pointermove', e => {
+      const r = c.getBoundingClientRect(), x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+      c.style.transitionDelay = '0ms';
+      c.style.transform = `rotateY(${x * 10}deg) rotateX(${-y * 10}deg) translateZ(10px)`;
+    });
+    c.addEventListener('pointerleave', () => { c.style.transform = ''; });
+  });
 }
 
 async function loadStore() {

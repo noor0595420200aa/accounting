@@ -20,18 +20,19 @@ function abaya(color, bg, trim) {
 
 const cat = name => db.prepare('SELECT id FROM categories WHERE name_ar = ?').get(name)?.id ?? null;
 const demo = [
-  ['sidra', 'عباية سِدرة المطرّزة', 'Sidra Embroidered Abaya', 'عباية سوداء بقصّة واسعة مريحة، مطرّزة يدوياً بخيط ذهبي على الأمام والأكمام.\nالقماش كريب ناعم ما بيتجعّد، مناسبة للطلعات والمناسبات.', 'A relaxed black abaya, hand-embroidered with gold thread. Soft wrinkle-free crepe.', 180, 'مطرّزة', 'new', [['52', 3], ['54', 4], ['56', 2], ['58', 1], ['60', 0]], ['#1f1b19', '#efe5d7', 'gold']],
-  ['layla', 'بشت ليلى كريب', 'Layla Crepe Bisht', 'بشت بني فاتح بقصّة مفتوحة وحزام من نفس القماش، خفيف ومناسب لكل المواسم.', 'Light brown open bisht with a matching belt.', 150, 'بشت', 'best', [['54', 5], ['56', 3], ['58', 2]], ['#a88a6e', '#e9e2da', 'belt']],
-  ['naseem', 'عباية نسيم كتان', 'Naseem Linen Abaya', 'عباية كتان زيتي مع دانتيل على الأطراف، مثالية للصيف واللبس اليومي.', 'Olive linen abaya with lace trims, perfect for summer.', 130, 'يومية', '', [['52', 2], ['54', 2], ['56', 1]], ['#5d6b5a', '#e7e5dc', 'lace']],
-  ['waad', 'عباية وعد للمناسبات', 'Waad Occasion Abaya', 'عباية بيج فاخرة بتطريز ذهبي ناعم، للعزايم والمناسبات.', 'Luxurious beige abaya with fine gold embroidery.', 220, 'مناسبات', '', [['54', 1], ['56', 2], ['58', 2], ['60', 1]], ['#d9c6ab', '#eee6dc', 'gold']],
-  ['jood', 'بشت جود البني', 'Jood Brown Bisht', 'بشت بني غامق بقماش ثقيل للشتاء مع حزام.', 'Dark brown heavy winter bisht with belt.', 170, 'بشت', '', [['54', 0], ['56', 0], ['58', 0]], ['#7d5a44', '#efe5d7', 'belt']],
-  ['reem', 'عباية ريم الكحلي', 'Reem Navy Abaya', 'عباية كحلي سادة بقصّة مستقيمة، عملية وأنيقة للدوام.', 'Plain navy straight-cut abaya, elegant for work.', 120, 'يومية', 'sale', [['52', 4], ['54', 4], ['56', 3], ['58', 2]], ['#3b3f52', '#e8e4e4', '']],
+  ['sidra', 'عباية سِدرة المطرّزة', 'Sidra Embroidered Abaya', 'عباية سوداء بقصّة واسعة مريحة، مطرّزة يدوياً بخيط ذهبي على الأمام والأكمام.\nالقماش كريب ناعم ما بيتجعّد، مناسبة للطلعات والمناسبات.', 'A relaxed black abaya, hand-embroidered with gold thread. Soft wrinkle-free crepe.', 180, 'مطرّزة', 'new', [['S', 3], ['M', 4], ['L', 2], ['XL', 1], ['XXL', 0]], ['#1f1b19', '#efe5d7', 'gold']],
+  ['layla', 'بشت ليلى كريب', 'Layla Crepe Bisht', 'بشت بني فاتح بقصّة مفتوحة وحزام من نفس القماش، خفيف ومناسب لكل المواسم.', 'Light brown open bisht with a matching belt.', 150, 'بشت', 'best', [['M', 5], ['L', 3], ['XL', 2]], ['#a88a6e', '#e9e2da', 'belt']],
+  ['naseem', 'عباية نسيم كتان', 'Naseem Linen Abaya', 'عباية كتان زيتي مع دانتيل على الأطراف، مثالية للصيف واللبس اليومي.', 'Olive linen abaya with lace trims, perfect for summer.', 130, 'يومية', '', [['XS', 2], ['S', 2], ['M', 1]], ['#5d6b5a', '#e7e5dc', 'lace']],
+  ['waad', 'عباية وعد للمناسبات', 'Waad Occasion Abaya', 'عباية بيج فاخرة بتطريز ذهبي ناعم، للعزايم والمناسبات.', 'Luxurious beige abaya with fine gold embroidery.', 220, 'مناسبات', '', [['M', 1], ['L', 2], ['XL', 2], ['XXL', 1], ['XXXL', 1]], ['#d9c6ab', '#eee6dc', 'gold']],
+  ['jood', 'بشت جود البني', 'Jood Brown Bisht', 'بشت بني غامق بقماش ثقيل للشتاء مع حزام.', 'Dark brown heavy winter bisht with belt.', 170, 'بشت', '', [['L', 0], ['XL', 0]], ['#7d5a44', '#efe5d7', 'belt']],
+  ['reem', 'عباية ريم الكحلي', 'Reem Navy Abaya', 'عباية كحلي سادة بقصّة مستقيمة، عملية وأنيقة للدوام.', 'Plain navy straight-cut abaya, elegant for work.', 120, 'يومية', '', [['S', 4], ['M', 4], ['L', 3], ['XL', 2]], ['#3b3f52', '#e8e4e4', '']],
 ];
-const insP = db.prepare(`INSERT INTO products (slug, name_ar, name_en, desc_ar, desc_en, price, category_id, badge, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+const insP = db.prepare(`INSERT INTO products (slug, code, name_ar, name_en, desc_ar, desc_en, price, sale_price, category_id, badge, sort) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`);
+const SALES = { reem: 89, layla: 120 };
 const insI = db.prepare('INSERT INTO product_images (product_id, file, sort) VALUES (?, ?, ?)');
 const insS = db.prepare('INSERT INTO product_sizes (product_id, size, stock, sort) VALUES (?, ?, ?, ?)');
 db.transaction(() => demo.forEach(([slug, ar, en, dar, den, price, c, badge, sizes, [color, bg, trim]], i) => {
-  const id = insP.run(slug, ar, en, dar, den, price, cat(c), badge, i).lastInsertRowid;
+  const id = insP.run(slug, String(101 + i), ar, en, dar, den, price, SALES[slug] ?? null, cat(c), badge, i).lastInsertRowid;
   [[color, bg, trim], [color, '#f4efe7', trim === 'gold' ? '' : trim]].forEach((v, j) => {
     const f = `demo-${slug}-${j}.svg`;
     fs.writeFileSync(path.join(UPLOAD_DIR, f), abaya(...v));
@@ -39,4 +40,5 @@ db.transaction(() => demo.forEach(([slug, ar, en, dar, den, price, c, badge, siz
   });
   sizes.forEach(([s, n], k) => insS.run(id, s, n, k));
 }))();
+db.prepare("UPDATE pages SET visible = 1 WHERE slug = 'size-guide'").run();
 console.log(`Seeded ${demo.length} demo abayas.`);

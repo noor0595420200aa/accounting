@@ -20,8 +20,9 @@ body{background:#f5f0e8}
 @media(max-width:860px){
   .side{position:fixed;bottom:0;top:auto;left:0;right:0;width:auto;height:auto;padding:6px 4px calc(6px + env(safe-area-inset-bottom));z-index:40;flex-direction:row}
   .side>img,.side .sub,.side .bottom{display:none}
-  .nav{display:flex;width:100%;justify-content:space-around}
-  .nav button{flex-direction:column;gap:2px;font-size:10.5px;padding:6px 4px;width:auto;margin:0;position:relative}
+  .nav{display:flex;width:100%;justify-content:space-between;overflow-x:auto;scrollbar-width:none}
+  .nav::-webkit-scrollbar{display:none}
+  .nav button{flex-direction:column;gap:2px;font-size:10px;padding:6px 6px;width:auto;min-width:52px;margin:0;position:relative;flex:none;white-space:nowrap}
   .nav .cnt{position:absolute;top:0;inset-inline-end:2px;margin:0}
   .main{padding:16px 12px 100px}
   .m-only{display:flex!important}

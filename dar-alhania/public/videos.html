@@ -1,0 +1,45 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:image" content="{{IMAGE}}">
+<meta name="theme-color" content="#2E1D12">
+<link rel="icon" href="/img/icon-32.png">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/store.css">
+{{PIXEL}}
+</head>
+<body>
+<div id="hdr"></div>
+<main>
+  <section class="sec-title"><h2 id="h"></h2><div class="orn">✦</div></section>
+  <div class="reels" id="reels"><div class="spinner" style="grid-column:1/-1"></div></div>
+</main>
+<div id="ftr"></div>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await loadStore();
+  renderChrome({ back: true });
+  $('#h').textContent = T.videos;
+  const vids = await api('/api/videos');
+  $('#reels').innerHTML = vids.length ? vids.map(v => `<div class="reel">
+      <video src="${esc(v.url)}#t=0.1" playsinline preload="metadata" loop></video>
+      <div class="play"><span><svg viewBox="0 0 24 24"><path d="M7 4l13 8-13 8z"/></svg></span></div>
+      <div class="cap"><span>${esc(loc(v, 'title'))}</span>${v.product ? `<a href="/p/${encodeURIComponent(v.product)}">${T.see_piece} <bdi>#${esc(v.code)}</bdi></a>` : ''}</div>
+    </div>`).join('') : `<p class="empty" style="grid-column:1/-1">${T.no_videos}</p>`;
+  $('#reels').onclick = e => {
+    if (e.target.closest('a')) return;
+    const r = e.target.closest('.reel'); if (!r) return;
+    const v = $('video', r);
+    document.querySelectorAll('.reel video').forEach(o => { if (o !== v) { o.pause(); o.closest('.reel').classList.remove('playing'); } });
+    if (v.paused) { v.play(); r.classList.add('playing'); } else { v.pause(); r.classList.remove('playing'); }
+  };
+})();
+</script>
+</body>
+</html>

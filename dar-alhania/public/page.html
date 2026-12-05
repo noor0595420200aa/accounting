@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>{{TITLE}}</title>
+<meta name="description" content="{{DESC}}">
+<meta property="og:title" content="{{TITLE}}">
+<meta property="og:image" content="{{IMAGE}}">
+<meta name="theme-color" content="#2E1D12">
+<link rel="icon" href="/img/icon-32.png">
+<link rel="stylesheet" href="/css/base.css">
+<link rel="stylesheet" href="/css/store.css">
+{{PIXEL}}
+</head>
+<body>
+<div id="hdr"></div>
+<main class="narrow"><div class="spinner"></div></main>
+<div id="ftr"></div>
+<script src="/js/common.js"></script>
+<script>
+(async () => {
+  await loadStore();
+  renderChrome({ back: true });
+  const slug = decodeURIComponent(location.pathname.split('/').pop());
+  try {
+    const p = await api('/api/pages/' + encodeURIComponent(slug));
+    document.title = loc(p, 'title') + ' | ' + loc(STORE.settings, 'store_name');
+    $('main').innerHTML = `<h1>${esc(loc(p, 'title'))}</h1><div class="orn" style="color:var(--gold);opacity:1;margin:6px 0 20px">✦</div>
+      <div class="box prose">${esc(loc(p, 'body'))}</div>`;
+  } catch { location.href = '/'; }
+})();
+</script>
+</body>
+</html>
