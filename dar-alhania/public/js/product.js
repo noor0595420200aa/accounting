@@ -11,7 +11,7 @@
   const name = loc(p, 'name');
   const desc = loc(p, 'desc');
   const cat = STORE.categories.find(c => c.id === p.category_id);
-  track('ViewContent', { content_ids: [p.slug], content_type: 'product', value: p.price, currency: 'ILS' });
+  track('ViewContent', { content_ids: [p.code], content_type: 'product', value: p.price, currency: 'ILS' });
 
   let size = null;
   const avail = p.sizes.filter(s => s.available);
@@ -44,7 +44,7 @@
 
   const drawSizes = (el) => {
     el.innerHTML = p.sizes.map(s => `<button class="size ${s.size === size ? 'on' : ''}" data-s="${esc(s.size)}" ${s.available ? '' : 'disabled'}>
-      <bdi>${esc(s.size)}</bdi>${s.low ? `<span class="low">${T.last_piece}</span>` : ''}</button>`).join('');
+      <bdi>${esc(s.size)}</bdi></button>`).join('');
   };
   drawSizes($('#sizes'));
   $('#sizes').onclick = e => { const b = e.target.closest('.size'); if (!b || b.disabled) return; size = b.dataset.s; drawSizes($('#sizes')); };
@@ -134,40 +134,45 @@
     $('.qty', bg).onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; qty = Math.min(10, Math.max(1, qty + +b.dataset.q)); $('#qty', bg).textContent = qty; drawSum(); };
     f.zone_id.onchange = drawSum;
     drawSum();
-    track('InitiateCheckout', { content_ids: [p.slug], value: p.price, currency: 'ILS' });
+    track('InitiateCheckout', { content_ids: [p.code], value: p.price, currency: 'ILS' });
 
-    f.onsubmit = async e => {
+    f.onsubmit = e => {
       e.preventDefault();
       const err = $('#err', bg);
       const show = m => { err.textContent = m; err.hidden = false; };
       if (!size) return show(T.choose_size_first);
-      const body = { slug: p.slug, size, qty, lang: LANG, name: f.name.value, phone: f.phone.value, zone_id: f.zone_id.value, address: f.address.value, note: f.note.value };
-      if (body.name.trim().length < 2) return show(T.errors.invalid_name);
-      if (body.phone.replace(/\D/g, '').length < 9) return show(T.errors.invalid_phone);
-      if (body.address.trim().length < 3) return show(T.errors.invalid_address);
+      const c = { name: f.name.value.trim(), phone: f.phone.value.trim(), zone_id: f.zone_id.value, address: f.address.value.trim(), note: f.note.value.trim() };
+      if (c.name.length < 2) return show(T.errors.invalid_name);
+      if (c.phone.replace(/\D/g, '').length < 9) return show(T.errors.invalid_phone);
+      if (c.address.length < 3) return show(T.errors.invalid_address);
       err.hidden = true;
-      const btn = $('#submit', bg); btn.disabled = true; btn.textContent = T.sending;
-      try {
-        const r = await api('/api/orders', { method: 'POST', body });
-        localStorage.setItem('customer', JSON.stringify({ name: body.name, phone: body.phone, zone_id: body.zone_id, address: body.address }));
-        localStorage.setItem('lastOrder', JSON.stringify({ code: r.code, phone: body.phone }));
-        track('Lead', { content_ids: [p.slug], value: r.total, currency: 'ILS' });
-        f.innerHTML = `<div class="done">
-          <div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
-          <h2>${T.done_title}</h2><p>${T.done_text}</p>
-          <div class="code">${esc(r.code)}</div>
-          ${r.whatsapp_url ? `<div class="step">${T.last_step}</div>
-            <a class="btn wa block" href="${esc(r.whatsapp_url)}" target="_blank" rel="noopener">${ICONS.wa}${T.send_wa}</a>` : ''}
-          <a class="btn ghost block" style="margin-top:10px" href="/track?code=${encodeURIComponent(r.code)}">${T.track_order}</a>
-        </div>`;
-      } catch (ex) {
-        show(errText(ex));
-        btn.disabled = false; btn.textContent = T.confirm;
-        if (ex.code === 'out_of_stock') {
-          const fresh = await api('/api/products/' + encodeURIComponent(p.slug)).catch(() => null);
-          if (fresh) { p.sizes = fresh.sizes; size = null; drawSizes($('#sheetSizes', bg)); drawSizes($('#sizes')); }
-        }
-      }
+      const z = zones.find(z => String(z.id) === c.zone_id) || { fee: 0, name_ar: '', name_en: '' };
+      const cur = STORE.settings.currency || '₪', en = LANG === 'en', zn = loc(z, 'name');
+      const total = p.price * qty + z.fee;
+      const lines = [en ? '🤍 *New order*' : '🤍 *طلب جديد*', '',
+        `🛍️ *${name}*`,
+        en ? `🔖 Piece no.: *${p.code}*` : `🔖 رقم القطعة: *${p.code}*`,
+        en ? `📏 Size: ${size}  ·  Qty: ${qty}` : `📏 المقاس: ${size}  ·  الكمية: ${qty}`,
+        `💰 ${fmt(p.price * qty)} ${cur}${p.old_price ? (en ? ` (instead of ${fmt(p.old_price * qty)})` : ` (بدل ${fmt(p.old_price * qty)})`) : ''}`,
+        `🔗 ${location.origin}/p/${p.slug}`, '',
+        en ? `🚚 Delivery (${zn}): ${fmt(z.fee)} ${cur}` : `🚚 التوصيل (${zn}): ${fmt(z.fee)} ${cur}`,
+        en ? `✅ *Total: ${fmt(total)} ${cur}*` : `✅ *المجموع: ${fmt(total)} ${cur}*`, '',
+        en ? `👤 Name: ${c.name}` : `👤 الاسم: ${c.name}`,
+        en ? `📱 Phone: ${c.phone}` : `📱 الهاتف: ${c.phone}`,
+        en ? `📍 Address: ${zn} – ${c.address}` : `📍 العنوان: ${zn} – ${c.address}`];
+      if (c.note) lines.push(en ? `📝 Note: ${c.note}` : `📝 ملاحظة: ${c.note}`);
+      const url = waUrl(lines.join('\n'));
+      if (!url) return show(T.errors.default);
+      localStorage.setItem('customer', JSON.stringify({ name: c.name, phone: c.phone, zone_id: c.zone_id, address: c.address }));
+      track('Lead', { content_ids: [p.code], value: total, currency: 'ILS' });
+      const w = window.open(url, '_blank');
+      if (w) w.opener = null;
+      f.innerHTML = `<div class="done">
+        <div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
+        <h2>${T.done_title}</h2><p>${T.done_text}</p>
+        <a class="btn wa block" href="${esc(url)}" target="_blank" rel="noopener">${ICONS.wa}${T.send_wa}</a>
+      </div>`;
+      if (!w) location.href = url;
     };
   }
 })();

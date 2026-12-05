@@ -6,17 +6,13 @@ const I18N = {
     follow: 'تابعينا', browse: 'تصفّحي', categories: 'الأقسام',
     view_grid: 'شبكة', view_look: 'عرض كبير', view_deck: 'عرض 3D', sort_featured: 'المميّزة', sort_low: 'الأقل سعراً', sort_high: 'الأعلى سعراً', sort_offers: 'العروض أولاً',
     sort_new: 'الأحدث', details: 'شوفي التفاصيل', order_now: 'اطلبي الآن', swipe_hint: 'اسحبي يمين ويسار ←→', sold_out: 'نفدت الكمية', new: 'جديد', best: 'الأكثر طلباً', sale: 'تخفيض', limited: 'كمية محدودة',
-    available_sizes: 'المقاسات المتوفرة', pick_size: 'اختاري المقاس', last_piece: 'آخر قطعة', size_hint: 'المقاس المشطوب خلصت كميته.',
+    available_sizes: 'المقاسات المتوفرة', pick_size: 'اختاري المقاس', last_piece: 'آخر قطعة', size_hint: 'المقاس المشطوب خالص حالياً.',
     order_wa: 'اطلبي عبر واتساب', choose_size_first: 'اختاري المقاس أولاً', qty: 'الكمية', your_info: 'معلوماتك',
     name: 'الاسم', phone: 'رقم الهاتف / واتساب', area: 'المنطقة', address: 'العنوان بالتفصيل', note: 'ملاحظة', optional: '(اختياري)',
     note_ph: 'مثلاً: بدي الطول أقصر 2 سم', address_ph: 'المدينة، الحي، الشارع', subtotal: 'سعر العباية', delivery: 'التوصيل', total: 'المجموع',
-    confirm: 'تأكيد الطلب', sending: 'جاري الإرسال…', done_title: 'تم تسجيل طلبك 🤍', done_text: 'هذا رقم طلبك، احتفظي فيه لتتبّع الطلب.',
+    confirm: 'إرسال الطلب على واتساب', sending: 'جاري الإرسال…', done_title: 'تقريباً خلصنا 🤍', done_text: 'انفتح واتساب برسالة جاهزة فيها كل تفاصيل طلبك، بس اكبسي إرسال. إذا ما انفتح اكبسي الزر تحت.',
     last_step: '⬅ خطوة أخيرة: اكبسي الزر وأرسلي الرسالة على واتساب حتى يوصلنا طلبك.', send_wa: 'إرسال الطلب على واتساب',
-    track_order: 'تتبّع طلبي', home: 'الرئيسية', instagram: 'إنستغرام', whatsapp: 'واتساب', rights: 'جميع الحقوق محفوظة',
-    track_title: 'تتبّع طلبك', track_sub: 'اكتبي رقم الطلب ورقم الهاتف اللي طلبتي فيه', order_code: 'رقم الطلب', search: 'بحث',
-    not_found: 'ما لقينا طلب بهالمعلومات، تأكدي من الرقم والهاتف.', st_new: 'تم استلام الطلب', st_new_d: 'رح نتواصل معك على الواتساب للتأكيد',
-    st_confirmed: 'تم تأكيد الطلب', st_confirmed_d: 'طلبك قيد التجهيز', st_shipped: 'طلع مع التوصيل', st_shipped_d: 'بيوصلك خلال ١–٣ أيام',
-    st_delivered: 'تم التسليم', st_delivered_d: 'إن شاء الله تلبسيها بالعافية 🤍', st_cancelled: 'تم إلغاء هذا الطلب',
+    home: 'الرئيسية', instagram: 'إنستغرام', whatsapp: 'واتساب', rights: 'جميع الحقوق محفوظة',
     product_missing: 'هالعباية مش متوفرة حالياً.', back_home: 'رجوع للمعرض', no_products: 'رح نضيف العبايات قريباً 🤍',
     errors: { invalid_name: 'اكتبي الاسم', invalid_phone: 'رقم الهاتف غير صحيح', invalid_address: 'اكتبي العنوان', invalid_zone: 'اختاري المنطقة',
       out_of_stock: 'للأسف هالمقاس خلص هلّق، اختاري مقاس ثاني', invalid_size: 'اختاري المقاس', too_many_requests: 'محاولات كثيرة، جربي بعد شوي', default: 'صار خطأ، جربي مرة ثانية' },
@@ -31,13 +27,9 @@ const I18N = {
     order_wa: 'Order on WhatsApp', choose_size_first: 'Please pick a size first', qty: 'Quantity', your_info: 'Your details',
     name: 'Name', phone: 'Phone / WhatsApp', area: 'Area', address: 'Full address', note: 'Note', optional: '(optional)',
     note_ph: 'e.g. make it 2 cm shorter', address_ph: 'City, neighbourhood, street', subtotal: 'Abaya', delivery: 'Delivery', total: 'Total',
-    confirm: 'Place order', sending: 'Sending…', done_title: 'Your order is saved 🤍', done_text: 'This is your order number, keep it to track your order.',
+    confirm: 'Send order on WhatsApp', sending: 'Sending…', done_title: 'Almost done 🤍', done_text: 'WhatsApp opened with a ready message containing your order details, just tap send. If it did not open, tap the button below.',
     last_step: '⬅ Last step: tap the button and send the WhatsApp message so your order reaches us.', send_wa: 'Send order on WhatsApp',
-    track_order: 'Track my order', home: 'Home', instagram: 'Instagram', whatsapp: 'WhatsApp', rights: 'All rights reserved',
-    track_title: 'Track your order', track_sub: 'Enter your order number and the phone you ordered with', order_code: 'Order number', search: 'Search',
-    not_found: 'No order found with these details. Please check the number and phone.', st_new: 'Order received', st_new_d: 'We will confirm with you on WhatsApp',
-    st_confirmed: 'Order confirmed', st_confirmed_d: 'Your order is being prepared', st_shipped: 'Out for delivery', st_shipped_d: 'Arrives within 1–3 days',
-    st_delivered: 'Delivered', st_delivered_d: 'Wear it in good health 🤍', st_cancelled: 'This order was cancelled',
+    home: 'Home', instagram: 'Instagram', whatsapp: 'WhatsApp', rights: 'All rights reserved',
     product_missing: 'This abaya is not available right now.', back_home: 'Back to collection', no_products: 'Abayas coming soon 🤍',
     errors: { invalid_name: 'Please enter your name', invalid_phone: 'Invalid phone number', invalid_address: 'Please enter your address', invalid_zone: 'Please choose your area',
       out_of_stock: 'Sorry, this size just sold out. Please choose another', invalid_size: 'Please pick a size', too_many_requests: 'Too many attempts, try again later', default: 'Something went wrong, please try again' },
@@ -117,7 +109,7 @@ function renderChrome({ back = false } = {}) {
       </div>
       <a class="logo" href="/" aria-label="${esc(loc(s, 'store_name'))}"><img src="/img/logo-mark-brown.png" alt="${esc(loc(s, 'store_name'))}" width="58" height="44"></a>
       <div class="side end">
-        <a class="icon-btn" href="/track" aria-label="${T.track_order}" title="${T.track_order}">${ICONS.box}</a>
+        ${s.instagram ? `<a class="icon-btn" href="${esc(s.instagram)}" target="_blank" rel="noopener" aria-label="${T.instagram}">${ICONS.ig}</a>` : ''}
         <button class="lang-btn" id="langBtn">${langLabel}</button>
       </div>
     </div></header>`;
@@ -135,7 +127,6 @@ function renderChrome({ back = false } = {}) {
       <a class="lnk" href="/#collection">${ICONS.grid}${T.collection}</a>
       ${STORE.has_sale ? `<a class="lnk" href="/?c=sale#collection">${ICONS.fire}${T.offers}</a>` : ''}
       ${STORE.has_videos ? `<a class="lnk" href="/videos">${ICONS.play}${T.videos}</a>` : ''}
-      <a class="lnk" href="/track">${ICONS.box}${T.track_order}</a>
       ${cats ? `<h4>${T.categories}</h4>${cats}` : ''}
       ${pages ? `<h4>${T.pages}</h4>${pages}` : ''}
       <a class="lnk" href="#" id="drawerLang">${ICONS.globe}${LANG === 'ar' ? 'English' : 'العربية'}</a>
@@ -160,7 +151,7 @@ function renderChrome({ back = false } = {}) {
   const ftr = $('#ftr');
   if (ftr) ftr.outerHTML = `<footer>
       <img src="/img/logo-full-cream.png" alt="" width="107" height="90">
-      <nav><a href="/">${T.home}</a><a href="/track">${T.track_order}</a>
+      <nav><a href="/">${T.home}</a>
         ${STORE.has_videos ? `<a href="/videos">${T.videos}</a>` : ''}
         ${STORE.pages.map(p => `<a href="/page/${encodeURIComponent(p.slug)}">${esc(loc(p, 'title'))}</a>`).join('')}
         ${s.instagram ? `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">${T.instagram}</a>` : ''}</nav>

@@ -8,8 +8,8 @@ const price = n => `${fmt(n)} ${CUR}`;
 
 const ERR = {
   wrong_password: 'كلمة المرور غير صحيحة', password_too_short: 'كلمة المرور لازم تكون 8 أحرف على الأقل',
-  name_required: 'الاسم مطلوب', invalid_price: 'السعر غير صحيح', out_of_stock: 'ما في مخزون كافي لإرجاع هذا الطلب',
-  invalid_image_type: 'الصور لازم تكون JPG أو PNG أو WEBP', file_too_large: 'الملف كبير كثير (الصورة حتى 10 ميجا، الفيديو حتى 150 ميجا)',
+  name_required: 'الاسم مطلوب', invalid_price: 'السعر غير صحيح',
+  invalid_image_type: 'الصور لازم تكون JPG أو PNG أو WEBP', file_too_large: 'الملف كبير كثير (الفيديو حتى 25 ميجا)',
   code_taken: 'رقم القطعة مستخدم لعباية ثانية', invalid_sale_price: 'سعر العرض لازم يكون أقل من السعر الأصلي',
   invalid_video_type: 'الفيديو لازم يكون MP4 أو MOV أو WEBM', video_required: 'اختاري فيديو', too_many_requests: 'محاولات كثيرة، جربي بعد شوي',
 };
@@ -30,10 +30,8 @@ function toast(msg, bad) {
   document.body.append(t); setTimeout(() => t.remove(), 2800);
 }
 
-const STATUS = { new: 'جديد', confirmed: 'مؤكد · قيد التجهيز', shipped: 'مع التوصيل', delivered: 'تم التسليم', cancelled: 'ملغي' };
 const BADGES = { '': 'بدون', new: 'جديد', best: 'الأكثر طلباً', sale: 'تخفيض', limited: 'كمية محدودة' };
 const ICON = {
-  orders: '<svg viewBox="0 0 24 24"><path d="M6 8h12l-1 12H7z"/><path d="M9 8a3 3 0 0 1 6 0"/></svg>',
   products: '<svg viewBox="0 0 24 24"><path d="M12 3l8 4v10l-8 4-8-4V7z"/></svg>',
   cats: '<svg viewBox="0 0 24 24"><path d="M4 6h16M4 12h10M4 18h6"/></svg>',
   zones: '<svg viewBox="0 0 24 24"><path d="M12 21s-7-6.5-7-12a7 7 0 0 1 14 0c0 5.5-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>',
@@ -57,28 +55,21 @@ function showLogin() {
 }
 
 // ------------------------------------------------------------- shell
-const VIEWS = { orders: ['الطلبات', () => viewOrders()], products: ['العبايات', () => viewProducts()], videos: ['الفيديوهات', () => viewVideos()],
+const VIEWS = { products: ['العبايات', () => viewProducts()], videos: ['الفيديوهات', () => viewVideos()],
   pages: ['الصفحات', () => viewPages()], cats: ['الأقسام', () => viewCats()], zones: ['التوصيل', () => viewZones()], settings: ['الإعدادات', () => viewSettings()] };
-let view = 'orders';
+let view = 'products';
 
 async function start(mustChange) {
   SETTINGS = await api('/settings'); CUR = SETTINGS.currency || '₪';
   $('#app').innerHTML = `<div class="layout">
     <aside class="side"><img src="/img/logo-full-cream.png" alt=""><div class="sub">لوحة التحكم</div>
-      <nav class="nav">${Object.entries(VIEWS).map(([k, [t]]) => `<button data-v="${k}">${ICON[k]}${t}${k === 'orders' ? '<span class="cnt" id="newCnt" hidden></span>' : ''}</button>`).join('')}</nav>
+      <nav class="nav">${Object.entries(VIEWS).map(([k, [t]]) => `<button data-v="${k}">${ICON[k]}${t}</button>`).join('')}</nav>
       <div class="bottom"><a href="/" target="_blank">↗ فتح الموقع</a><button id="logout">تسجيل الخروج</button></div>
     </aside><main class="main" id="main"></main></div>`;
   $('.nav').onclick = e => { const b = e.target.closest('[data-v]'); if (b) go(b.dataset.v); };
   $('#logout').onclick = async () => { await api('/logout', { method: 'POST' }); showLogin(); };
-  go(mustChange ? 'settings' : (location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'orders'));
+  go(mustChange ? 'settings' : (location.hash.slice(1) in VIEWS ? location.hash.slice(1) : 'products'));
   if (mustChange) toast('غيّري كلمة المرور الافتراضية من الإعدادات');
-  refreshCount(); setInterval(refreshCount, 60000);
-}
-async function refreshCount() {
-  const s = await api('/stats').catch(() => null); if (!s) return;
-  const c = $('#newCnt'); if (!c) return;
-  c.textContent = s.new_orders; c.hidden = !s.new_orders;
-  document.title = (s.new_orders ? `(${s.new_orders}) ` : '') + 'لوحة التحكم | دار الهنية';
 }
 function go(v) {
   view = v; history.replaceState(null, '', '#' + v);
@@ -87,78 +78,18 @@ function go(v) {
   VIEWS[v][1]().catch(e => { if (e.message !== 'unauthorized') $('#main').innerHTML = `<p class="err">${esc(e.message)}</p>`; });
 }
 
-// ------------------------------------------------------------- orders
-function waPhone(p) {
-  let d = String(p).replace(/\D/g, '');
-  if (d.startsWith('00')) d = d.slice(2);
-  else if (d.startsWith('0')) d = (SETTINGS.country_code || '970') + d.slice(1);
-  return d;
-}
-function customerMsg(o) {
-  const en = o.lang === 'en', url = location.origin + '/track?code=' + encodeURIComponent(o.code);
-  const T = en ? {
-    new: `Hello ${o.name} 🤍 We received your order ${o.code}. Total ${o.total} ${CUR} including delivery. Shall we confirm it?`,
-    confirmed: `Hello ${o.name} 🤍 Your order ${o.code} is confirmed and being prepared ✨\nTrack it here: ${url}`,
-    shipped: `🚚 Your order ${o.code} is out for delivery and will reach you within 1–3 days.\nTotal to pay: ${o.total} ${CUR}\nTrack: ${url}`,
-    delivered: `Thank you ${o.name} 🤍 We hope you love your abaya! We'd love to see a photo or hear your feedback.`,
-    cancelled: `Hello ${o.name}, your order ${o.code} has been cancelled. Message us anytime 🤍`,
-  } : {
-    new: `أهلاً ${o.name} 🤍 وصلنا طلبك رقم ${o.code}، المجموع ${o.total} ${CUR} مع التوصيل. منأكدلك الطلب؟`,
-    confirmed: `أهلاً ${o.name} 🤍 تم تأكيد طلبك رقم ${o.code} وهو هلّق قيد التجهيز ✨\nتتبعي طلبك من هون: ${url}`,
-    shipped: `🚚 طلبك رقم ${o.code} طلع مع التوصيل وبيوصلك خلال ١–٣ أيام إن شاء الله.\nالمبلغ المطلوب: ${o.total} ${CUR}\nتتبّع الطلب: ${url}`,
-    delivered: `شكراً ${o.name} 🤍 إن شاء الله العباية عجبتك! بنحب نشوف صورتك فيها أو نسمع رأيك.`,
-    cancelled: `أهلاً ${o.name}، تم إلغاء طلبك رقم ${o.code}. إذا بدك أي إشي إحنا موجودين 🤍`,
-  };
-  return T[o.status];
-}
-
-let orderFilter = 'new', orderQ = '';
-async function viewOrders() {
-  const [stats, orders] = await Promise.all([api('/stats'), api(`/orders?status=${orderFilter}&q=${encodeURIComponent(orderQ)}`)]);
-  $('#main').innerHTML = `
-    <div class="top"><h1>الطلبات</h1><input class="input search" id="q" placeholder="🔍 رقم الطلب، الاسم أو الهاتف" value="${esc(orderQ)}"></div>
-    <div class="kpis">
-      <div class="kpi ${stats.new_orders ? 'warn' : ''}"><small>طلبات جديدة</small><b>${stats.new_orders}</b></div>
-      <div class="kpi"><small>مبيعات اليوم</small><b>${price(stats.today.t)}</b><small>${stats.today.n} طلب</small></div>
-      <div class="kpi"><small>مبيعات هذا الشهر</small><b>${price(stats.month.t)}</b><small>${stats.month.n} طلب</small></div>
-      <div class="kpi ${stats.low_stock.length ? 'warn' : ''}"><small>مقاسات خلصت أو آخر قطعة</small><b>${stats.low_stock.length}</b></div>
-    </div>
-    ${stats.low_stock.length ? `<div class="panel"><h3>⚠️ تنبيه المخزون</h3><div class="stk">${stats.low_stock.map(l => `<i class="${l.stock ? 'l' : 'z'}">${esc(l.name_ar)} · ${esc(l.size)}: ${l.stock ? 'آخر قطعة' : 'خلص'}</i>`).join('')}</div></div>` : ''}
-    <div class="filters">${[['', 'الكل'], ...Object.entries(STATUS)].map(([k, t]) => `<button data-f="${k}" class="${k === orderFilter ? 'on' : ''}">${t}</button>`).join('')}</div>
-    <div class="orders">${orders.length ? orders.map(orderCard).join('') : '<p class="help" style="padding:30px 0">ما في طلبات هون.</p>'}</div>`;
-  $('.filters').onclick = e => { const b = e.target.closest('[data-f]'); if (b) { orderFilter = b.dataset.f; viewOrders(); } };
-  let t; $('#q').oninput = e => { clearTimeout(t); t = setTimeout(() => { orderQ = e.target.value; viewOrders().then(() => { const q = $('#q'); q.focus(); q.setSelectionRange(q.value.length, q.value.length); }); }, 350); };
-  $('.orders').onchange = async e => {
-    const card = e.target.closest('.order'); if (!card) return;
-    const id = card.dataset.id;
-    try {
-      if (e.target.name === 'status') { await api('/orders/' + id, { method: 'PATCH', body: { status: e.target.value } }); toast('تم تحديث الحالة'); refreshCount(); viewOrders(); }
-      if (e.target.name === 'note') { await api('/orders/' + id, { method: 'PATCH', body: { admin_note: e.target.value } }); toast('تم حفظ الملاحظة'); }
-    } catch (ex) { toast(ex.message, true); viewOrders(); }
-  };
-  window.__orders = orders;
-}
-function orderCard(o) {
-  const date = new Date(o.created_at.replace(' ', 'T') + 'Z');
-  const wa = `https://wa.me/${waPhone(o.phone)}?text=${encodeURIComponent(customerMsg(o))}`;
-  return `<div class="order ${o.status === 'new' ? 'is-new' : ''}" data-id="${o.id}">
-    <div class="hd"><b dir="ltr">${esc(o.code)}</b><span class="st ${o.status}">${STATUS[o.status]}</span></div>
-    <div class="meta">👤 ${esc(o.name)} · <a href="tel:${esc(o.phone)}" dir="ltr">${esc(o.phone)}</a><br>
-      📍 ${esc(o.zone_name)} – ${esc(o.address)}<br>
-      <small>🕒 ${date.toLocaleString('ar', { dateStyle: 'medium', timeStyle: 'short' })}${o.lang === 'en' ? ' · EN' : ''}</small></div>
-    ${o.note ? `<div class="note">📝 ملاحظة الزبونة: ${esc(o.note)}</div>` : ''}
-    ${o.items.map(it => `<div class="oi"><div class="th">${it.img ? `<img src="${esc(it.img)}" alt="" loading="lazy">` : ''}</div>
-      <div>${it.code ? `<b dir="ltr" style="color:var(--gold)">#${esc(it.code)}</b> ` : ''}<b>${esc(it.name)}</b><br><small style="color:var(--muted)">مقاس ${esc(it.size)} × ${it.qty}</small></div><span>${price(it.price * it.qty)}</span></div>`).join('')}
-    <div class="tot"><span>المجموع (مع توصيل ${price(o.delivery_fee)})</span><span>${price(o.total)}</span></div>
-    <div class="acts">
-      <select name="status">${Object.entries(STATUS).map(([k, t]) => `<option value="${k}" ${k === o.status ? 'selected' : ''}>${t}</option>`).join('')}</select>
-      <a class="btn wa" href="${wa}" target="_blank" rel="noopener">${ICON.wa} رسالة للزبونة</a>
-    </div>
-    <input class="input" name="note" placeholder="ملاحظة داخلية (ما بتشوفها الزبونة)" value="${esc(o.admin_note)}" style="font-size:13px;padding:8px 12px">
-  </div>`;
-}
-
 // ------------------------------------------------------------- products
+// shrink phone photos (often 5–10 MB) to ~1600px JPEG before upload
+async function compress(file, max = 1600) {
+  try {
+    const bmp = await createImageBitmap(file, { imageOrientation: 'from-image' });
+    const k = Math.min(1, max / Math.max(bmp.width, bmp.height));
+    const c = document.createElement('canvas'); c.width = Math.round(bmp.width * k); c.height = Math.round(bmp.height * k);
+    const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(bmp, 0, 0, c.width, c.height);
+    const out = await new Promise(r => c.toBlob(r, 'image/jpeg', .85));
+    return out && (out.size < file.size || !/^image\/(jpeg|png|webp)$/.test(file.type)) ? out : file;
+  } catch { return file; }
+}
 let CATS = [];
 async function viewProducts() {
   const [products, cats] = await Promise.all([api('/products'), api('/categories')]);
@@ -170,7 +101,7 @@ async function viewProducts() {
       return `<div class="prow ${p.visible ? '' : 'hidden'}" data-id="${p.id}">
         <div class="th">${p.images[0] ? `<img src="${esc(p.images[0].url)}" alt="" loading="lazy">` : ''}</div>
         <div class="nm"><b><span dir="ltr" style="color:var(--gold)">#${esc(p.code)}</span> ${esc(p.name_ar)}</b><small>${p.sale_price ? `<span style="color:var(--bad);font-weight:700">عرض ${price(p.sale_price)}</span> <s>${price(p.price)}</s>` : price(p.price)}${cat ? ' · ' + esc(cat.name_ar) : ''}${p.visible ? '' : ' · مخفية'}</small>
-          <div class="stk">${p.sizes.map(s => `<i class="${s.stock === 0 ? 'z' : s.stock <= 1 ? 'l' : ''}">${esc(s.size)}: ${s.stock}</i>`).join('') || '<i class="z">ما في مقاسات</i>'}</div></div>
+          <div class="stk">${p.sizes.map(s => `<i class="${s.available ? '' : 'z'}">${esc(s.size)}${s.available ? '' : ' · خالص'}</i>`).join('') || '<i class="z">ما في مقاسات</i>'}</div></div>
         <label class="switch" title="إظهار بالمعرض"><input type="checkbox" ${p.visible ? 'checked' : ''}><span></span></label>
         <button class="btn ghost" data-edit style="padding:8px 14px;font-size:13px">تعديل</button>
       </div>`;
@@ -198,9 +129,9 @@ function editProduct(p) {
       <div>
         <div class="panel"><h3>الصور</h3><p class="help">أول صورة هي اللي بتطلع بالمعرض. الصورة الثانية بتطلع لما تمرري الماوس على العباية.</p>
           <div class="photos" id="photos"></div>
-          <input type="file" id="file" accept="image/jpeg,image/png,image/webp" multiple hidden></div>
-        <div class="panel"><h3>المقاسات والمخزون</h3><p class="help">اكتبي كم قطعة عندك من كل مقاس. لما يصير 0 بينشطب المقاس بالموقع لحاله.</p>
-          <table class="sizes-ed"><tbody id="sizes"></tbody></table>
+          <input type="file" id="file" accept="image/*" multiple hidden></div>
+        <div class="panel"><h3>المقاسات</h3><p class="help">اكبسي على المقاس لتضيفيه. كبسة على مقاس موجود بتبدّله بين <b style="color:var(--ok)">متوفر</b> و<b style="color:var(--bad)">خالص</b> (الخالص بينشطب بالموقع).</p>
+          <div class="szchips" id="sizes"></div>
           <div class="quick" id="quick">${['XS', 'S', 'M', 'L', 'XL', 'XXL', 'XXXL', 'Free Size'].map(s => `<button type="button" data-s="${s}">+ ${s}</button>`).join('')}</div>
           <button type="button" class="btn ghost" id="addSize" style="padding:8px 14px;font-size:13px">+ مقاس آخر</button>
         </div>
@@ -247,11 +178,11 @@ function editProduct(p) {
       + `<label class="addphoto" for="file">＋<br>إضافة صور</label>`;
   };
   const drawSizes = () => {
-    $('#sizes').innerHTML = sizes.length ? `<tr><td style="font-size:12px;color:var(--muted)">المقاس</td><td style="font-size:12px;color:var(--muted)">الكمية</td><td></td></tr>` + sizes.map((s, i) => `<tr>
-      <td><input class="input" data-i="${i}" data-k="size" value="${esc(s.size)}" dir="ltr" style="padding:9px"></td>
-      <td><input class="input" data-i="${i}" data-k="stock" type="number" min="0" value="${esc(s.stock)}" dir="ltr" style="padding:9px"></td>
-      <td style="width:40px"><button type="button" class="icon-btn" data-rs="${i}" style="color:var(--bad)">✕</button></td></tr>`).join('')
-      : '<tr><td class="help">ضيفي المقاسات من الأزرار تحت.</td></tr>';
+    $('#sizes').innerHTML = sizes.length ? sizes.map((s, i) => `<span class="szc ${s.available ? 'ok' : 'out'}">
+      <button type="button" data-tg="${i}"><bdi>${esc(s.size)}</bdi><small>${s.available ? 'متوفر' : 'خالص'}</small></button>
+      <button type="button" class="rm" data-rs="${i}" title="شيلي المقاس">✕</button></span>`).join('')
+      : '<p class="help">لسا ما في مقاسات، ضيفيها من الأزرار تحت.</p>';
+    $$('#quick [data-s]').forEach(b => { b.hidden = sizes.some(s => s.size === b.dataset.s); });
   };
   drawPhotos(); drawSizes();
 
@@ -276,10 +207,16 @@ function editProduct(p) {
       drawPhotos();
     }
   };
-  $('#sizes').oninput = e => { const t = e.target; if (t.dataset.k) sizes[t.dataset.i][t.dataset.k] = t.dataset.k === 'stock' ? +t.value : t.value; };
-  $('#sizes').onclick = e => { const b = e.target.closest('[data-rs]'); if (b) { sizes.splice(+b.dataset.rs, 1); drawSizes(); } };
-  $('#quick').onclick = e => { const b = e.target.closest('[data-s]'); if (b && !sizes.some(s => s.size === b.dataset.s)) { sizes.push({ size: b.dataset.s, stock: 1 }); drawSizes(); } };
-  $('#addSize').onclick = () => { sizes.push({ size: '', stock: 1 }); drawSizes(); $$('#sizes input[data-k=size]').pop().focus(); };
+  $('#sizes').onclick = e => {
+    const tg = e.target.closest('[data-tg]'), rs = e.target.closest('[data-rs]');
+    if (tg) { const x = sizes[+tg.dataset.tg]; x.available = !x.available; drawSizes(); }
+    if (rs) { sizes.splice(+rs.dataset.rs, 1); drawSizes(); }
+  };
+  $('#quick').onclick = e => { const b = e.target.closest('[data-s]'); if (b && !sizes.some(s => s.size === b.dataset.s)) { sizes.push({ size: b.dataset.s, available: true }); drawSizes(); } };
+  $('#addSize').onclick = () => {
+    const v = (prompt('اسم المقاس (مثلاً 52 أو 54 أو Free Size):') || '').trim();
+    if (v && !sizes.some(s => s.size === v)) { sizes.push({ size: v, available: true }); drawSizes(); }
+  };
   $('#back').onclick = () => go('products');
   const salePrev = () => {
     const o = +$('[name=price]').value, n = +$('[name=sale_price]').value;
@@ -300,14 +237,17 @@ function editProduct(p) {
       code: f.code.value, sale_price: $('#saleOn').checked ? f.sale_price.value : '',
       name_ar: f.name_ar.value, name_en: f.name_en.value, desc_ar: f.desc_ar.value, desc_en: f.desc_en.value,
       price: f.price.value, category_id: f.category_id.value || null, badge: f.badge.value, visible: f.visible.checked, sort: f.sort.value,
-      sizes: sizes.filter(s => String(s.size).trim()),
+      sizes,
     };
     try {
       const saved = await api(isNew ? '/products' : '/products/' + p.id, { method: isNew ? 'POST' : 'PUT', body });
       if (pending.length) {
         btn.textContent = 'جاري رفع الصور…';
-        const fd = new FormData(); pending.forEach(x => fd.append('images', x.file));
-        await api(`/products/${saved.id}/images`, { method: 'POST', body: fd });
+        for (const [i, x] of pending.entries()) {
+          btn.textContent = `جاري رفع الصور… ${i + 1}/${pending.length}`;
+          const fd = new FormData(); fd.append('images', await compress(x.file), 'photo.jpg');
+          await api(`/products/${saved.id}/images`, { method: 'POST', body: fd });
+        }
       }
       toast(isNew ? 'تمت إضافة العباية للمعرض 🤍' : 'تم الحفظ'); go('products');
     } catch (ex) { toast(ex.message, true); btn.disabled = false; btn.textContent = 'حفظ'; }
@@ -391,7 +331,7 @@ async function viewVideos() {
   const opts = sel => `<option value="">بدون ربط</option>` + products.map(p => `<option value="${p.id}" ${p.id === sel ? 'selected' : ''}>#${esc(p.code)} ${esc(p.name_ar)}</option>`).join('');
   $('#main').innerHTML = `<div class="top"><h1>الفيديوهات</h1></div>
     <form class="panel" id="vf" style="max-width:820px"><h3>+ فيديو جديد</h3>
-      <p class="help">الفيديوهات بتطلع بصفحة «فيديوهات» بالقائمة الجانبية، متل الريلز. الأفضل فيديو طولي (9:16) MP4 حتى 150 ميجا.</p>
+      <p class="help">الفيديوهات بتطلع بصفحة «فيديوهات» بالقائمة الجانبية، متل الريلز. الأفضل فيديو طولي (9:16) MP4 <b>حتى 25 ميجا</b> (فيديو 30 ثانية من إنستغرام عادة أقل من هيك).</p>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
         <label class="field"><span>الفيديو</span><input class="input" type="file" name="video" accept="video/mp4,video/quicktime,video/webm" required></label>
         <label class="field"><span>العنوان (اختياري)</span><input class="input" name="title_ar" placeholder="مثلاً: عباية سدرة بالحركة"></label>
@@ -409,7 +349,10 @@ async function viewVideos() {
         <button class="btn ghost" data-del style="padding:8px 14px;font-size:13px;color:var(--bad)">حذف</button></span>
       </div></div>`).join('')}</div>`;
   $('#vf').onsubmit = async e => {
-    e.preventDefault(); const btn = $('#up'); btn.disabled = true; btn.textContent = 'جاري الرفع…';
+    e.preventDefault();
+    const file = e.target.video.files[0];
+    if (file && file.size > 25 * 1024 * 1024) return toast(`الفيديو ${(file.size / 1048576).toFixed(0)} ميجا، الحد 25 ميجا. قصّريه أو صغّري جودته.`, true);
+    const btn = $('#up'); btn.disabled = true; btn.textContent = 'جاري الرفع…';
     try { await api('/videos', { method: 'POST', body: new FormData(e.target) }); toast('تم رفع الفيديو 🎬'); viewVideos(); }
     catch (ex) { toast(ex.message, true); btn.disabled = false; btn.textContent = 'رفع الفيديو'; }
   };
@@ -438,8 +381,6 @@ async function viewSettings() {
       <div class="panel"><h3>📱 واتساب</h3>
         ${F('whatsapp', 'رقم الواتساب اللي بتوصله الطلبات (مع رمز الدولة)', { dir: 'ltr', ph: '972597206297' })}
         <p class="help">اكتبي الرقم مع رمز الدولة وبدون صفر أو +، مثلاً <code>972597206297</code> أو <code>972599123456</code>.</p>
-        ${F('country_code', 'رمز الدولة لأرقام الزبائن', { dir: 'ltr', ph: '970' })}
-        <p class="help">لما تكتب الزبونة رقمها مثل 059…، بنحوّله لـ ${esc(s.country_code || '970')}59… حتى يشتغل زر الواتساب.</p>
       </div>
       <div class="panel"><h3>📸 إنستغرام وميتا</h3>
         ${F('instagram', 'رابط حساب الإنستغرام', { dir: 'ltr', ph: 'https://instagram.com/…' })}
@@ -459,7 +400,7 @@ async function viewSettings() {
           ${F('announcement_en', 'Top bar', { dir: 'ltr' })}${F('hero_title_en', 'Tagline', { dir: 'ltr' })}${F('hero_sub_en', 'Subtitle', { dir: 'ltr', area: 1 })}${F('hero_button_en', 'Button', { dir: 'ltr' })}${F('collection_title_en', 'Collection title', { dir: 'ltr' })}</details>
       </div>
       <div class="panel"><h3>⚙️ عام</h3>
-        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${F('currency', 'رمز العملة')}${F('order_prefix', 'بادئة رقم الطلب', { dir: 'ltr' })}</div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">${F('currency', 'رمز العملة')}${F('currency_code', 'كود العملة', { dir: 'ltr', ph: 'ILS' })}</div>
       </div>
     </div>
   </div>

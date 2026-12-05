@@ -1,122 +1,134 @@
-// End-to-end API test on a throw-away database: node test/smoke.js
+// End-to-end test against a local Cloudflare runtime (wrangler dev, throw-away D1 + KV): npm test
+const { spawn, execFileSync } = require('child_process');
 const fs = require('fs'); const os = require('os'); const path = require('path'); const assert = require('assert');
-process.env.DATA_DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'dh-test-'));
-process.env.ADMIN_PASSWORD = 'test-password-1';
-const app = require('../server/index.js');
+
+const ROOT = path.join(__dirname, '..');
+const DIR = fs.mkdtempSync(path.join(os.tmpdir(), 'dh-test-'));
+const PORT = 8790 + Math.floor(Math.random() * 100);
+const base = `http://127.0.0.1:${PORT}`;
+const env = { ...process.env, CI: '1', WRANGLER_SEND_METRICS: 'false' };
+const wrangler = path.join(ROOT, 'node_modules', '.bin', 'wrangler');
+
+execFileSync(wrangler, ['d1', 'migrations', 'apply', 'DB', '--local', '--persist-to', DIR], { cwd: ROOT, env, stdio: 'ignore' });
+const dev = spawn(wrangler, ['dev', '--local', '--persist-to', DIR, '--port', String(PORT), '--ip', '127.0.0.1', '--var', 'ADMIN_PASSWORD:test-password-1'],
+  { cwd: ROOT, env, stdio: ['ignore', 'pipe', 'pipe'] });
+let log = ''; dev.stdout.on('data', d => { log += d; }); dev.stderr.on('data', d => { log += d; });
+
+let cookie = '';
+const req = async (method, url, body, raw) => {
+  const r = await fetch(base + url, { method, headers: { ...(body && !raw ? { 'Content-Type': 'application/json' } : {}), cookie, ...(raw?.headers || {}) },
+    body: raw?.form || (body ? JSON.stringify(body) : undefined) });
+  const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
+  const ct = r.headers.get('content-type') || '';
+  return { status: r.status, headers: r.headers, data: ct.includes('json') ? await r.json() : ct.startsWith('text') ? await r.text() : Buffer.from(await r.arrayBuffer()) };
+};
+// 1x1 PNG
+const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 (async () => {
-  const server = app.listen(0); const base = `http://127.0.0.1:${server.address().port}`;
-  let cookie = '';
-  const req = async (method, url, body, raw) => {
-    const r = await fetch(base + url, { method, headers: { ...(body && !raw ? { 'Content-Type': 'application/json' } : {}), cookie },
-      body: raw ? body : body ? JSON.stringify(body) : undefined });
-    const sc = r.headers.get('set-cookie'); if (sc) cookie = sc.split(';')[0];
-    const ct = r.headers.get('content-type') || '';
-    return { status: r.status, data: ct.includes('json') ? await r.json() : await r.text() };
-  };
+  for (let i = 0; i < 60; i++) { try { await fetch(base + '/robots.txt'); break; } catch { await new Promise(r => setTimeout(r, 500)); } }
   try {
     // auth
-    assert.equal((await req('GET', '/api/admin/orders')).status, 401);
+    assert.equal((await req('GET', '/api/admin/products')).status, 401);
     assert.equal((await req('POST', '/api/admin/login', { password: 'nope' })).status, 401);
     assert.equal((await req('POST', '/api/admin/login', { password: 'test-password-1' })).status, 200);
-    await req('PUT', '/api/admin/settings', { whatsapp: '+970 599 123 456', instagram: '@dar.alhania' });
+    assert.equal((await req('GET', '/api/admin/me')).status, 200);
+    await req('PUT', '/api/admin/settings', { whatsapp: '+972 59 720 6297', instagram: '@dar.alhania' });
     const st = (await req('GET', '/api/admin/settings')).data;
-    assert.equal(st.whatsapp, '970599123456'); assert.equal(st.instagram, 'https://instagram.com/dar.alhania');
+    assert.equal(st.whatsapp, '972597206297'); assert.equal(st.instagram, 'https://instagram.com/dar.alhania');
 
-    // product + image
+    // products: auto piece numbers, available / sold-out sizes, offers
     const cats = (await req('GET', '/api/admin/categories')).data;
     const p = (await req('POST', '/api/admin/products', { name_ar: 'عباية تجربة', name_en: 'Test Abaya', desc_ar: 'وصف', price: 150, category_id: cats[0].id,
-      sizes: [{ size: '54', stock: 2 }, { size: '56', stock: 0 }] })).data;
-    assert.equal(p.slug, 'test-abaya'); assert.equal(p.code, '101');
-    // piece numbers: auto-increment, unique, editable
-    const p2 = (await req('POST', '/api/admin/products', { name_ar: 'ثانية', price: 200, sale_price: 160, sizes: [{ size: 'M', stock: 3 }] })).data;
-    assert.equal(p2.code, '102');
+      sizes: [{ size: 'M', available: true }, { size: 'L', available: false }] })).data;
+    assert.equal(p.code, '101'); assert.equal(p.slug, 'test-abaya-101');
+    const p2 = (await req('POST', '/api/admin/products', { name_ar: 'ثانية', price: 200, sale_price: 160, sizes: [{ size: 'XL', available: false }] })).data;
+    assert.equal(p2.code, '102'); assert.equal(p2.slug, 'abaya-102');
     assert.equal((await req('PUT', `/api/admin/products/${p2.id}`, { name_ar: 'ثانية', price: 200, code: '101' })).data.error, 'code_taken');
     assert.equal((await req('PUT', `/api/admin/products/${p2.id}`, { name_ar: 'ثانية', price: 200, sale_price: 250 })).data.error, 'invalid_sale_price');
-    // pages & videos
+
+    // images -> KV
+    const fd = new FormData(); fd.append('images', new Blob([PNG], { type: 'image/png' }), 'a.png'); fd.append('images', new Blob([PNG], { type: 'image/png' }), 'b.png');
+    const imgs = (await req('POST', `/api/admin/products/${p.id}/images`, null, { form: fd })).data;
+    assert.equal(imgs.length, 2);
+    const img = await req('GET', imgs[0].url);
+    assert.equal(img.status, 200); assert.equal(img.headers.get('content-type'), 'image/png'); assert.ok(img.data.equals(PNG));
+    const bad = new FormData(); bad.append('images', new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'x.svg');
+    assert.equal((await req('POST', `/api/admin/products/${p.id}/images`, null, { form: bad })).data.error, 'invalid_image_type');
+    const reordered = (await req('PUT', `/api/admin/products/${p.id}/images/order`, { ids: [imgs[1].id, imgs[0].id] })).data;
+    assert.equal(reordered[0].id, imgs[1].id);
+
+    // public catalogue
+    let list = (await req('GET', '/api/products')).data;
+    assert.equal(list.length, 2);
+    const pub = list.find(x => x.code === '101');
+    assert.deepEqual(pub.sizes, [{ size: 'M', available: true }, { size: 'L', available: false }]);
+    assert.equal(pub.sold_out, false); assert.equal(pub.images.length, 2);
+    const pub2 = list.find(x => x.code === '102');
+    assert.equal(pub2.sold_out, true); assert.equal(pub2.price, 160); assert.equal(pub2.old_price, 200); assert.equal(pub2.discount, 20);
+    const one = (await req('GET', '/api/products/' + p.slug)).data;
+    assert.equal(one.desc_ar, 'وصف');
+    const store = (await req('GET', '/api/store')).data;
+    assert.equal(store.has_sale, true); assert.equal(store.categories.length, 1); assert.ok(store.zones.length >= 3);
+    assert.equal(store.settings.whatsapp, '972597206297');
+    assert.equal(store.settings.admin_hash, undefined);
+    assert.ok(!JSON.stringify(store).includes('session_secret'));
+
+    // toggling a size to available, hiding a product
+    await req('PUT', `/api/admin/products/${p2.id}`, { name_ar: 'ثانية', price: 200, sale_price: 160, sizes: [{ size: 'XL', available: true }] });
+    assert.equal((await req('GET', '/api/products/abaya-102')).data.sold_out, false);
+    await req('PATCH', `/api/admin/products/${p2.id}/visible`, { visible: false });
+    assert.equal((await req('GET', '/api/products/abaya-102')).status, 404);
+    list = (await req('GET', '/api/products')).data; assert.equal(list.length, 1);
+
+    // no order endpoints anymore
+    assert.equal((await req('POST', '/api/orders', { slug: p.slug })).status, 405);
+
+    // pages
     const pages = (await req('GET', '/api/admin/pages')).data;
     assert.ok(pages.length >= 3 && pages.every(x => !x.visible));
     await req('PUT', `/api/admin/pages/${pages[0].id}`, { ...pages[0], visible: true });
-    const vfd = new FormData(); vfd.append('video', new Blob([Buffer.alloc(64)], { type: 'video/mp4' }), 'v.mp4'); vfd.append('title_ar', 'فيديو');
-    vfd.append('product_id', String(p2.id));
-    const vid = await req('POST', '/api/admin/videos', vfd, true);
-    assert.equal(vid.status, 201);
-    const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
-    const fd = new FormData(); fd.append('images', new Blob([png], { type: 'image/png' }), 'a.png');
-    const imgs = (await req('POST', `/api/admin/products/${p.id}/images`, fd, true)).data;
-    assert.equal(imgs.length, 1);
-    assert.equal((await fetch(base + imgs[0].url)).status, 200);
-    const bad = new FormData(); bad.append('images', new Blob(['<svg/>'], { type: 'image/svg+xml' }), 'x.svg');
-    assert.equal((await req('POST', `/api/admin/products/${p.id}/images`, bad, true)).status, 400);
+    assert.equal((await req('GET', '/api/pages/' + pages[0].slug)).status, 200);
+    assert.equal((await req('GET', '/page/' + pages[0].slug)).status, 200);
+    const np = (await req('POST', '/api/admin/pages', { title_ar: 'سياسة', title_en: 'Returns Policy', body_ar: 'نص' })).data;
+    assert.equal(np.slug, 'returns-policy');
 
-    // public views
-    cookie = '';
-    const list = (await req('GET', '/api/products')).data;
-    assert.equal(list.length, 2);
-    const sale = list.find(x => x.code === '102');
-    assert.equal(sale.price, 160); assert.equal(sale.old_price, 200); assert.equal(sale.discount, 20);
-    const pub = list.find(x => x.code === '101');
-    assert.deepEqual(pub.sizes.map(s => s.available), [true, false]);
-    assert.equal(pub.sizes[0].low, true); assert.equal(pub.sizes[0].stock, undefined);
-    const store = (await req('GET', '/api/store')).data;
-    assert.equal(store.pages.length, 1); assert.equal(store.has_videos, true); assert.equal(store.has_sale, true);
-    assert.equal((await req('GET', '/page/' + store.pages[0].slug)).status, 200);
-    assert.equal((await req('GET', '/api/videos')).data[0].code, '102');
-    // sale price is what gets charged, and the piece number is in the WhatsApp message
-    const zz = store.zones[0];
-    const so = (await req('POST', '/api/orders', { slug: sale.slug, size: 'M', qty: 2, name: 'رنا', phone: '0599000111', zone_id: zz.id, address: 'الخليل' })).data;
-    assert.equal(so.total, 320 + zz.fee); assert.ok(so.message.includes('رقم القطعة: *102*'));
-    const page = await req('GET', '/p/test-abaya');
-    assert.equal(page.status, 200); assert.ok(page.data.includes('<title>عباية تجربة | دار الهنية</title>'));
+    // videos (KV + range requests)
+    const vbytes = Buffer.alloc(4096, 7);
+    const vfd = new FormData(); vfd.append('video', new Blob([vbytes], { type: 'video/mp4' }), 'v.mp4'); vfd.append('title_ar', 'فيديو'); vfd.append('product_id', String(p.id));
+    const v = (await req('POST', '/api/admin/videos', null, { form: vfd })).data;
+    assert.ok(v.url.startsWith('/media/'));
+    const vids = (await req('GET', '/api/videos')).data;
+    assert.equal(vids.length, 1); assert.equal(vids[0].code, '101');
+    const part = await req('GET', v.url, null, { headers: { Range: 'bytes=100-199' } });
+    assert.equal(part.status, 206); assert.equal(part.data.length, 100); assert.equal(part.headers.get('content-range'), 'bytes 100-199/4096');
+
+    // HTML routes + share previews
+    const html = (await req('GET', '/p/' + p.slug)).data;
+    assert.ok(html.includes('عباية تجربة #101')); assert.ok(html.includes('/media/'));
     assert.equal((await req('GET', '/p/missing')).status, 404);
+    assert.equal((await req('GET', '/track')).status, 404);
+    assert.equal((await req('GET', '/videos')).status, 200);
+    assert.ok((await req('GET', '/admin')).data.includes('admin'));
+    const feed = (await req('GET', '/feed/meta.csv')).data;
+    assert.ok(feed.includes('"101"') && feed.includes('in stock'));
 
-    // orders + stock
-    const zones = (await req('GET', '/api/store')).data.zones;
-    const order = { slug: 'test-abaya', size: '54', qty: 1, name: 'سارة', phone: '0599 111 222', zone_id: zones[0].id, address: 'رام الله' };
-    assert.equal((await req('POST', '/api/orders', { ...order, size: '56' })).data.error, 'out_of_stock');
-    assert.equal((await req('POST', '/api/orders', { ...order, phone: '12' })).data.error, 'invalid_phone');
-    const o1 = await req('POST', '/api/orders', order);
-    assert.equal(o1.status, 201); assert.equal(o1.data.code, 'DH-1002'); assert.equal(o1.data.total, 150 + zones[0].fee);
-    assert.ok(o1.data.whatsapp_url.startsWith('https://wa.me/970599123456?text='));
-    assert.ok(decodeURIComponent(o1.data.whatsapp_url).includes('DH-1002'));
-    const o2 = await req('POST', '/api/orders', { ...order, qty: 2 });
-    assert.equal(o2.data.error, 'out_of_stock');
-    assert.equal((await req('POST', '/api/orders', order)).status, 201);      // last piece
-    assert.equal((await req('GET', '/api/products')).data.find(x => x.code === '101').sold_out, true);
-
-    // tracking
-    assert.equal((await req('GET', '/api/track?code=DH-1002&phone=0599111222')).data.status, 'new');
-    assert.equal((await req('GET', '/api/track?code=dh-1002&phone=%2B970599111222')).status, 200);
-    assert.equal((await req('GET', '/api/track?code=DH-1002&phone=0599000000')).status, 404);
-
-    // admin cancel restores stock, un-cancel takes it again
-    await req('POST', '/api/admin/login', { password: 'test-password-1' });
-    const orders = (await req('GET', '/api/admin/orders')).data;
-    assert.equal(orders.length, 3);
-    assert.equal(orders.find(o => o.code === 'DH-1001').items[0].code, '102');
-    const id = orders.find(o => o.code === 'DH-1002').id;
-    await req('PATCH', `/api/admin/orders/${id}`, { status: 'cancelled' });
-    let prod = (await req('GET', `/api/admin/products/${p.id}`)).data;
-    assert.equal(prod.sizes.find(s => s.size === '54').stock, 1);
-    await req('PATCH', `/api/admin/orders/${id}`, { status: 'confirmed' });
-    prod = (await req('GET', `/api/admin/products/${p.id}`)).data;
-    assert.equal(prod.sizes.find(s => s.size === '54').stock, 0);
-    const stats = (await req('GET', '/api/admin/stats')).data;
-    assert.equal(stats.new_orders, 2); assert.equal(stats.today.n, 3);
-
-    // feed + hidden products
-    const feed = await req('GET', '/feed/meta.csv');
-    assert.ok(feed.data.includes('"101"') && feed.data.includes('150.00 ILS') && feed.data.includes('out of stock'));
-    await req('PATCH', `/api/admin/products/${p.id}/visible`, { visible: false });
-    assert.equal((await req('GET', '/api/products')).data.length, 1);
-
-    // password change invalidates old sessions
-    const oldCookie = cookie;
-    assert.equal((await req('POST', '/api/admin/password', { current: 'test-password-1', next: 'short' })).status, 400);
+    // password change invalidates old session cookie
+    const old = cookie;
+    assert.equal((await req('POST', '/api/admin/password', { current: 'wrong', next: 'whatever123' })).data.error, 'wrong_password');
     assert.equal((await req('POST', '/api/admin/password', { current: 'test-password-1', next: 'new-password-2' })).status, 200);
-    cookie = oldCookie; assert.equal((await req('GET', '/api/admin/me')).status, 401);
+    cookie = old;
+    assert.equal((await req('GET', '/api/admin/me')).status, 401);
+    assert.equal((await req('POST', '/api/admin/login', { password: 'new-password-2' })).status, 200);
+
+    // delete product removes its media
+    await req('DELETE', `/api/admin/products/${p.id}`);
+    assert.equal((await req('GET', imgs[0].url + '?x')).status, 404);
 
     console.log('✓ all store tests passed');
-  } catch (e) { console.error(e); process.exitCode = 1; }
-  finally { server.close(); fs.rmSync(process.env.DATA_DIR, { recursive: true, force: true }); }
+  } catch (e) {
+    console.error(e); console.error(log.slice(-3000)); process.exitCode = 1;
+  } finally {
+    dev.kill(); fs.rmSync(DIR, { recursive: true, force: true });
+  }
 })();

@@ -110,3 +110,13 @@ table.simple th{text-align:start;color:var(--muted);font-weight:500;font-size:12
 table.simple td{padding:5px}
 .help{font-size:13px;color:var(--muted);margin-top:-6px;margin-bottom:12px;line-height:1.7}
 code{background:#f5f0e8;padding:2px 6px;border-radius:6px;font-size:12.5px;direction:ltr;display:inline-block;word-break:break-all}
+.szchips{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:12px}
+.szc{display:inline-flex;align-items:stretch;border-radius:12px;overflow:hidden;border:1.5px solid}
+.szc.ok{border-color:var(--ok);background:#eef7f1}
+.szc.out{border-color:var(--bad);background:#fbefec}
+.szc [data-tg]{display:flex;flex-direction:column;align-items:center;padding:6px 14px;min-width:64px;font-weight:800;font-size:15px}
+.szc [data-tg] small{font-size:11px;font-weight:700}
+.szc.ok [data-tg] small{color:var(--ok)}
+.szc.out [data-tg] small{color:var(--bad)}
+.szc.out bdi{text-decoration:line-through}
+.szc .rm{padding:0 9px;color:var(--muted);border-inline-start:1px solid rgba(0,0,0,.08)}
