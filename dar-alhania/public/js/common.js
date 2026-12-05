@@ -3,7 +3,9 @@ const I18N = {
   ar: {
     all: 'الكل', sizes: 'المقاسات', menu: 'القائمة', collection: 'كل العبايات', offers: 'العروض 🔥', videos: 'فيديوهات', pages: 'صفحات',
     piece_no: 'رقم القطعة', off: 'خصم', you_save: 'وفّرتي', size_guide: 'دليل المقاسات', see_piece: 'شوفي القطعة', no_videos: 'رح نضيف فيديوهات قريباً 🤍',
-    follow: 'تابعينا', browse: 'تصفّحي', categories: 'الأقسام', sold_out: 'نفدت الكمية', new: 'جديد', best: 'الأكثر طلباً', sale: 'تخفيض', limited: 'كمية محدودة',
+    follow: 'تابعينا', browse: 'تصفّحي', categories: 'الأقسام',
+    view_grid: 'شبكة', view_look: 'عرض كبير', view_deck: 'عرض 3D', sort_featured: 'المميّزة', sort_low: 'الأقل سعراً', sort_high: 'الأعلى سعراً', sort_offers: 'العروض أولاً',
+    sort_new: 'الأحدث', details: 'شوفي التفاصيل', order_now: 'اطلبي الآن', swipe_hint: 'اسحبي يمين ويسار ←→', sold_out: 'نفدت الكمية', new: 'جديد', best: 'الأكثر طلباً', sale: 'تخفيض', limited: 'كمية محدودة',
     available_sizes: 'المقاسات المتوفرة', pick_size: 'اختاري المقاس', last_piece: 'آخر قطعة', size_hint: 'المقاس المشطوب خلصت كميته.',
     order_wa: 'اطلبي عبر واتساب', choose_size_first: 'اختاري المقاس أولاً', qty: 'الكمية', your_info: 'معلوماتك',
     name: 'الاسم', phone: 'رقم الهاتف / واتساب', area: 'المنطقة', address: 'العنوان بالتفصيل', note: 'ملاحظة', optional: '(اختياري)',
@@ -22,7 +24,9 @@ const I18N = {
   en: {
     all: 'All', sizes: 'Sizes', menu: 'Menu', collection: 'All abayas', offers: 'Offers 🔥', videos: 'Videos', pages: 'Pages',
     piece_no: 'Piece no.', off: 'off', you_save: 'You save', size_guide: 'Size guide', see_piece: 'View piece', no_videos: 'Videos coming soon 🤍',
-    follow: 'Follow us', browse: 'Browse', categories: 'Categories', sold_out: 'Sold out', new: 'New', best: 'Best seller', sale: 'Sale', limited: 'Limited',
+    follow: 'Follow us', browse: 'Browse', categories: 'Categories',
+    view_grid: 'Grid', view_look: 'Lookbook', view_deck: '3D view', sort_featured: 'Featured', sort_low: 'Price: low to high', sort_high: 'Price: high to low', sort_offers: 'Offers first',
+    sort_new: 'Newest', details: 'View details', order_now: 'Order now', swipe_hint: 'Swipe left & right ←→', sold_out: 'Sold out', new: 'New', best: 'Best seller', sale: 'Sale', limited: 'Limited',
     available_sizes: 'Available sizes', pick_size: 'Pick your size', last_piece: 'Last one', size_hint: 'Crossed-out sizes are sold out.',
     order_wa: 'Order on WhatsApp', choose_size_first: 'Please pick a size first', qty: 'Quantity', your_info: 'Your details',
     name: 'Name', phone: 'Phone / WhatsApp', area: 'Area', address: 'Full address', note: 'Note', optional: '(optional)',
@@ -178,6 +182,11 @@ function animateCards(root) {
     });
     c.addEventListener('pointerleave', () => { c.style.transform = ''; });
   });
+}
+
+function countText(n) {
+  if (LANG === 'en') return `${n} ${n === 1 ? 'abaya' : 'abayas'}`;
+  return n === 1 ? 'عباية وحدة' : n === 2 ? 'عبايتين' : n <= 10 ? `${n} عبايات` : `${n} عباية`;
 }
 
 async function loadStore() {

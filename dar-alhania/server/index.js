@@ -65,6 +65,11 @@ function publicProduct(p, full = false) {
     sold_out: !sizes.some(s => s.available),
   };
   if (full) { out.desc_ar = p.desc_ar; out.desc_en = p.desc_en; }
+  else {
+    const cut = t => (t || '').split('\n')[0].slice(0, 140) + ((t || '').length > 140 ? '…' : '');
+    out.short_ar = cut(p.desc_ar); out.short_en = cut(p.desc_en);
+    out.created_at = p.created_at;
+  }
   return out;
 }
 

@@ -83,6 +83,10 @@
 
   $('#orderBtn').onclick = () => openSheet();
   if (matchMedia('(max-width: 859px)').matches) $('#floats')?.classList.add('raised');
+  if (new URLSearchParams(location.search).get('order') === '1' && !p.sold_out) {
+    history.replaceState(null, '', location.pathname);
+    setTimeout(openSheet, 250);
+  }
 
   function openSheet() {
     let qty = 1;

@@ -30,6 +30,11 @@
   </section>
   <section class="sec-title" id="collection"><h2 id="colTitle"></h2><div class="orn">✦</div></section>
   <nav class="chips" id="chips"></nav>
+  <div class="toolbar">
+    <span class="count" id="count"></span>
+    <select class="sort" id="sort" aria-label="sort"></select>
+    <div class="views" id="views" role="tablist"></div>
+  </div>
   <div class="wrap"><div class="grid" id="grid"><div class="spinner" style="grid-column:1/-1"></div></div></div>
 </main>
 <div id="ftr"></div>
@@ -68,29 +73,141 @@
   const drawChips = () => {
     $('#chips').innerHTML = chips.map(c => `<button class="chip ${c.id === 'sale' ? 'sale' : ''} ${String(c.id) === cat ? 'on' : ''}" data-c="${c.id}">${esc(loc(c, 'name'))}</button>`).join('');
   };
-  const drawGrid = () => {
-    const list = products.filter(p => !cat || (cat === 'sale' ? p.old_price : String(p.category_id) === cat));
-    $('#grid').innerHTML = list.length ? list.map(p => {
-      const badge = p.sold_out ? `<span class="badge out">${T.sold_out}</span>`
-        : p.discount ? `<span class="badge off">${T.off} ${p.discount}%</span>`
-        : p.badge ? `<span class="badge ${p.badge}">${T[p.badge]}</span>` : '';
-      const imgs = p.images.length
-        ? `<img src="${esc(p.images[0])}" alt="${esc(loc(p, 'name'))}" loading="lazy">${p.images[1] ? `<img class="alt" src="${esc(p.images[1])}" alt="" loading="lazy">` : ''}`
-        : `<div class="placeholder"><img src="/img/logo-mark-brown.png" alt=""></div>`;
+  const VIEW_ICONS = {
+    grid: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="4" y="4" width="7" height="7" rx="2"/><rect x="13" y="4" width="7" height="7" rx="2"/><rect x="4" y="13" width="7" height="7" rx="2"/><rect x="13" y="13" width="7" height="7" rx="2"/></svg>',
+    look: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10a7 7 0 0 1 14 0v10z"/><path d="M5 20h14"/></svg>',
+    deck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M5 7l-2 1v8l2 1M19 7l2 1v8l-2 1"/></svg>',
+  };
+  let view = localStorage.getItem('view') || 'grid';
+  let sort = 'featured';
+  $('#sort').innerHTML = ['featured', 'new', 'low', 'high', ...(STORE.has_sale ? ['offers'] : [])].map(k => `<option value="${k}">${T['sort_' + k]}</option>`).join('');
+  $('#sort').onchange = e => { sort = e.target.value; drawGrid(); };
+  const drawViews = () => {
+    $('#views').innerHTML = ['grid', 'look', 'deck'].map(v => `<button role="tab" aria-selected="${v === view}" class="${v === view ? 'on' : ''}" data-v="${v}" title="${T['view_' + v]}">${VIEW_ICONS[v]}<span>${T['view_' + v]}</span></button>`).join('');
+  };
+  $('#views').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; localStorage.setItem('view', view); drawViews(); drawGrid(); };
+
+  const badgeHtml = p => p.sold_out ? `<span class="badge out">${T.sold_out}</span>`
+    : p.discount ? `<span class="badge off">${T.off} ${p.discount}%</span>`
+    : p.badge ? `<span class="badge ${p.badge}">${T[p.badge]}</span>` : '';
+  const img = (p, i = 0, cls = '') => p.images[i] ? `<img ${cls ? `class="${cls}"` : ''} src="${esc(p.images[i])}" alt="${i ? '' : esc(loc(p, 'name'))}" loading="lazy">` : '';
+  const ph = '<div class="placeholder"><img src="/img/logo-mark-brown.png" alt=""></div>';
+  const sizeChips = p => p.sizes.map(x => `<span class="${x.available ? '' : 'x'}">${esc(x.size)}</span>`).join('');
+  const url = p => `/p/${encodeURIComponent(p.slug)}`;
+
+  const VIEWS = {
+    grid: p => {
       const sizes = p.sizes.filter(x => x.available).map(x => x.size).join(' · ');
-      return `<a class="card ${p.sold_out ? 'out' : ''}" href="/p/${encodeURIComponent(p.slug)}">
-        <div class="frame"><div class="arch">${imgs}</div></div>${badge}
+      return `<a class="card ${p.sold_out ? 'out' : ''}" href="${url(p)}">
+        <div class="frame"><div class="arch">${p.images.length ? img(p) + img(p, 1, 'alt') : ph}</div></div>${badgeHtml(p)}
         <div class="b"><span class="pcode">#${esc(p.code)}</span><div class="n">${esc(loc(p, 'name'))}</div>${priceHtml(p)}
         ${sizes ? `<div class="sz">${T.sizes}: <bdi>${esc(sizes)}</bdi></div>` : ''}</div></a>`;
-    }).join('') : `<p class="empty" style="grid-column:1/-1">${T.no_products}</p>`;
-    animateCards($('#grid'));
+    },
+    look: p => `<article class="look ${p.sold_out ? 'out' : ''}">
+        <a class="look-media" href="${url(p)}" aria-label="${esc(loc(p, 'name'))}">
+          <div class="arch big">${p.images.length ? img(p) : ph}</div>
+          ${p.images[1] ? `<div class="arch small">${img(p, 1)}</div>` : ''}
+          ${badgeHtml(p)}
+        </a>
+        <div class="look-info">
+          <span class="pcode">#${esc(p.code)}</span>
+          <h3>${esc(loc(p, 'name'))}</h3>
+          <div class="look-price">${priceHtml(p)}</div>
+          ${loc(p, 'short') ? `<p>${esc(loc(p, 'short'))}</p>` : ''}
+          <div class="mini-sizes">${sizeChips(p)}</div>
+          <div class="look-btns">
+            <a class="btn dark" href="${url(p)}">${T.details}</a>
+            ${p.sold_out ? '' : `<a class="btn wa" href="${url(p)}?order=1">${ICONS.wa}${T.order_now}</a>`}
+          </div>
+        </div>
+      </article>`,
   };
+
+  let deckCleanup = null;
+  const drawGrid = () => {
+    if (deckCleanup) { deckCleanup(); deckCleanup = null; }
+    let list = products.filter(p => !cat || (cat === 'sale' ? p.old_price : String(p.category_id) === cat));
+    const avail = p => p.sold_out ? 1 : 0;
+    if (sort === 'low') list = [...list].sort((a, b) => avail(a) - avail(b) || a.price - b.price);
+    if (sort === 'high') list = [...list].sort((a, b) => avail(a) - avail(b) || b.price - a.price);
+    if (sort === 'offers') list = [...list].sort((a, b) => avail(a) - avail(b) || b.discount - a.discount);
+    if (sort === 'new') list = [...list].sort((a, b) => (b.created_at || '').localeCompare(a.created_at || ''));
+    $('#count').textContent = countText(list.length);
+    const g = $('#grid');
+    g.className = 'grid view-' + view;
+    if (!list.length) { g.innerHTML = `<p class="empty" style="grid-column:1/-1">${T.no_products}</p>`; return; }
+    if (view === 'deck') { deckCleanup = drawDeck(g, list); return; }
+    g.innerHTML = list.map(VIEWS[view]).join('');
+    if (view === 'grid') animateCards(g);
+    else revealLooks(g);
+  };
+
+  // large editorial rows: media slides in with a 3D turn
+  function revealLooks(g) {
+    const els = [...g.querySelectorAll('.look')];
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    const io = new IntersectionObserver(es => es.forEach(e => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -60px' });
+    els.forEach(el => { el.classList.add('reveal'); io.observe(el); });
+  }
+
+  // 3D deck: one abaya in front, neighbours turned away, swipe / arrows / keys
+  function drawDeck(g, list) {
+    const arrow = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>';
+    g.innerHTML = `<div class="deck">
+      <div class="deck-stage" id="deckStage">${list.map((p, i) => `<a class="deck-card ${p.sold_out ? 'out' : ''}" href="${url(p)}" data-i="${i}">
+        <div class="frame"><div class="arch">${p.images.length ? img(p) : ph}</div></div>${badgeHtml(p)}</a>`).join('')}</div>
+      <button class="nav-arrow prev" id="dPrev" aria-label="previous">${arrow}</button><button class="nav-arrow next" id="dNext" aria-label="next">${arrow}</button>
+      <div class="deck-info" id="deckInfo"></div>
+      <div class="deck-hint">${T.swipe_hint}</div>
+    </div>`;
+    const rtl = document.documentElement.dir === 'rtl';
+    const cards = [...g.querySelectorAll('.deck-card')];
+    let cur = 0;
+    const layout = () => {
+      cards.forEach((el, i) => {
+        const d = i - cur, a = Math.abs(d), side = (rtl ? -1 : 1) * Math.sign(d);
+        el.style.transform = d === 0 ? 'translateZ(60px)' : `translateX(${side * (58 + (a - 1) * 34)}%) translateZ(${-90 * a}px) rotateY(${-side * 48}deg)`;
+        el.style.opacity = a > 3 ? 0 : 1 - a * .18;
+        el.style.zIndex = 20 - a;
+        el.style.pointerEvents = a > 3 ? 'none' : 'auto';
+        el.classList.toggle('front', d === 0);
+      });
+      const p = list[cur];
+      $('#deckInfo').innerHTML = `<span class="pcode">#${esc(p.code)}</span><h3>${esc(loc(p, 'name'))}</h3>${priceHtml(p)}
+        <div class="mini-sizes">${sizeChips(p)}</div>
+        <div class="look-btns"><a class="btn dark" href="${url(p)}">${T.details}</a>${p.sold_out ? '' : `<a class="btn wa" href="${url(p)}?order=1">${ICONS.wa}${T.order_now}</a>`}</div>
+        <div class="deck-dots">${list.length <= 12 ? list.map((_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('') : `<small>${cur + 1} / ${list.length}</small>`}</div>`;
+    };
+    const go = i => { cur = (i + list.length) % list.length; layout(); };
+    $('#dNext').onclick = () => go(cur + 1);
+    $('#dPrev').onclick = () => go(cur - 1);
+    const stage = $('#deckStage');
+    stage.addEventListener('click', e => {
+      const c = e.target.closest('.deck-card');
+      if (c && +c.dataset.i !== cur) { e.preventDefault(); go(+c.dataset.i); }
+    });
+    let x0 = null, moved = false;
+    stage.addEventListener('pointerdown', e => { x0 = e.clientX; moved = false; });
+    stage.addEventListener('pointermove', e => { if (x0 !== null && Math.abs(e.clientX - x0) > 10) moved = true; });
+    stage.addEventListener('pointerup', e => {
+      if (x0 === null) return;
+      const dx = e.clientX - x0; x0 = null;
+      if (Math.abs(dx) > 40) go(cur + ((dx < 0) !== rtl ? 1 : -1));
+    });
+    stage.addEventListener('click', e => { if (moved) { e.preventDefault(); moved = false; } }, true);
+    stage.addEventListener('dragstart', e => e.preventDefault());
+    const key = e => { if (e.key === 'ArrowLeft') go(cur + (rtl ? 1 : -1)); if (e.key === 'ArrowRight') go(cur + (rtl ? -1 : 1)); };
+    addEventListener('keydown', key);
+    layout();
+    return () => removeEventListener('keydown', key);
+  }
+
   $('#chips').onclick = e => {
     const b = e.target.closest('.chip'); if (!b) return;
     cat = b.dataset.c; drawChips(); drawGrid();
     const u = new URL(location.href); cat ? u.searchParams.set('c', cat) : u.searchParams.delete('c'); history.replaceState(null, '', u);
   };
-  drawChips(); drawGrid();
+  drawChips(); drawViews(); drawGrid();
   if (location.hash === '#collection') setTimeout(() => $('#collection').scrollIntoView(), 50);
 })();
 </script>
