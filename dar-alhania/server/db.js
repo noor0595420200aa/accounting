@@ -93,8 +93,8 @@ for (const p of db.prepare("SELECT id FROM products WHERE code IS NULL OR code =
 const DEFAULT_SETTINGS = {
   store_name_ar: 'دار الهنية',
   store_name_en: 'Dar Al-Hania',
-  whatsapp: '',            // international format without +, e.g. 970599123456
-  instagram: '',           // e.g. https://instagram.com/dar.alhania
+  whatsapp: '972597206297',     // international format without +
+  instagram: 'https://instagram.com/dar.alhania',
   meta_pixel_id: '',
   currency: '₪',
   currency_code: 'ILS',
@@ -109,7 +109,7 @@ const DEFAULT_SETTINGS = {
   collection_title_ar: 'تشكيلتنا',
   collection_title_en: 'Our Collection',
   order_prefix: 'DH-',
-  country_code: '970',     // used to turn local numbers (059...) into WhatsApp links
+  country_code: '972',     // used to turn local numbers (059...) into WhatsApp links
 };
 const insSetting = db.prepare('INSERT OR IGNORE INTO settings (key, value) VALUES (?, ?)');
 for (const [k, v] of Object.entries(DEFAULT_SETTINGS)) insSetting.run(k, v);
