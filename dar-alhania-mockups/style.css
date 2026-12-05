@@ -215,3 +215,38 @@ td.id{font-weight:800;color:var(--deep);direction:ltr;text-align:right}
 .chart div{flex:1;background:var(--sand);border-radius:6px 6px 0 0;position:relative}
 .chart div.on{background:var(--brown)}
 .chart span{position:absolute;bottom:-20px;left:0;right:0;text-align:center;font:500 11px Tajawal;color:var(--muted)}
+
+/* ---------- v2: catalogue ---------- */
+.chips{display:flex;gap:8px;padding:4px 16px 10px;overflow:hidden}
+.chips span{flex:none;padding:8px 16px;border-radius:30px;background:#fff;border:1px solid var(--line);font:500 13px Tajawal;color:var(--ink)}
+.chips span.on{background:var(--deep);color:var(--cream);border-color:var(--deep)}
+.gtitle{padding:6px 18px 10px}
+.gtitle h1{font:700 26px Amiri;color:var(--deep)}
+.gtitle p{font:400 13px Tajawal;color:var(--muted)}
+.card .ph.t{height:230px}
+.card .ph.t svg{height:220px}
+.card .sz{font:500 11.5px Tajawal;color:var(--muted);margin-top:5px}
+.desc{font:400 14px/1.9 Tajawal;color:var(--ink);margin-top:10px}
+.spec{display:flex;gap:8px;margin-top:12px;flex-wrap:wrap}
+.spec span{background:var(--cream);border-radius:10px;padding:6px 12px;font:500 12px Tajawal;color:var(--brown)}
+.overlay{position:absolute;inset:0;background:rgba(30,20,12,.45)}
+.bsheet{position:absolute;left:0;right:0;bottom:0;background:var(--ivory);border-radius:28px 28px 0 0;padding:10px 18px 28px}
+.grab{width:44px;height:5px;border-radius:5px;background:#d8cbb9;margin:0 auto 14px}
+.mini{display:flex;gap:12px;align-items:center;padding-bottom:12px;border-bottom:1px solid var(--line);margin-bottom:6px}
+.mini .th{width:56px;height:68px;border-radius:12px;display:grid;place-items:center;overflow:hidden;flex:none}
+.mini .th svg{height:64px;margin-top:10px}
+/* admin form */
+.form .field{background:#fff;margin-bottom:12px;padding:12px 14px}
+.form .field div{font:500 14.5px Tajawal}
+.photos{display:flex;gap:10px;margin-bottom:12px}
+.photos div{width:96px;height:120px;border-radius:12px;display:grid;place-items:center;overflow:hidden;border:1px solid var(--line)}
+.photos div svg{height:112px;margin-top:16px}
+.photos .add{border:1.5px dashed var(--gold);background:#fdf9f3;color:var(--brown);font:700 12px Tajawal;text-align:center}
+.cb{display:flex;gap:8px;flex-wrap:wrap}
+.cb b{padding:8px 14px;border-radius:10px;border:1px solid var(--line);font:500 13px Tajawal;background:#fff}
+.cb b.on{background:var(--deep);color:var(--cream);border-color:var(--deep)}
+.toggle{width:44px;height:26px;border-radius:20px;background:var(--ok);position:relative;flex:none}
+.toggle::after{content:"";position:absolute;top:3px;right:3px;width:20px;height:20px;border-radius:50%;background:#fff}
+.toggle.off{background:#d8cbb9}.toggle.off::after{right:auto;left:3px}
+.plist td .th{width:44px;height:54px;border-radius:10px;display:grid;place-items:center;overflow:hidden}
+.plist td .th svg{height:50px;margin-top:8px}
