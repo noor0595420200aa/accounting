@@ -2,9 +2,24 @@
  * Dar Al-Hania — abaya catalogue on Cloudflare Workers.
  *  - D1 (env.DB): abayas, sizes, categories, delivery zones, pages, videos, settings
  *  - KV (env.MEDIA): photos and videos
- *  - Static assets (env.ASSETS): /public
+ *  - Static files from /public, bundled into the Worker by scripts/build-static.js
  * Customers browse and send their order on WhatsApp; nothing about orders is stored.
  */
+
+import STATIC from './static.gen.js';
+
+// Serves the bundled /public files (same interface as a Workers static-assets binding).
+const DECODED = new Map();
+const ASSETS = {
+  async fetch(input) {
+    const path = decodeURIComponent(new URL(input.url || input).pathname);
+    const entry = STATIC[path];
+    if (!entry) return new Response('Not found', { status: 404 });
+    if (!DECODED.has(path)) DECODED.set(path, Uint8Array.from(atob(entry[1]), c => c.charCodeAt(0)));
+    const long = /^\/(fonts|img)\//.test(path);
+    return new Response(DECODED.get(path), { headers: { 'Content-Type': entry[0], 'Cache-Control': long ? 'public, max-age=604800' : 'public, max-age=300' } });
+  },
+};
 
 const MAX_IMAGE = 6 * 1024 * 1024;     // photos are compressed in the browser before upload
 const MAX_VIDEO = 25 * 1024 * 1024;    // Workers KV value limit
@@ -440,7 +455,7 @@ async function adminApi(req, env, path, method) {
 async function renderPage(req, env, file, meta = {}) {
   const s = await getSettings(env);
   const origin = new URL(req.url).origin;
-  const tpl = await env.ASSETS.fetch(new URL('/' + file, origin));
+  const tpl = await ASSETS.fetch(new URL('/' + file, origin));
   let html = await tpl.text();
   const title = meta.title || `${s.store_name_ar} | ${s.store_name_en}`;
   const pixel = s.meta_pixel_id ? `<script>!function(f,b,e,v,n,t,s){if(f.fbq)return;n=f.fbq=function(){n.callMethod?n.callMethod.apply(n,arguments):n.queue.push(arguments)};if(!f._fbq)f._fbq=n;n.push=n;n.loaded=!0;n.version='2.0';n.queue=[];t=b.createElement(e);t.async=!0;t.src=v;s=b.getElementsByTagName(e)[0];s.parentNode.insertBefore(t,s)}(window,document,'script','https://connect.facebook.net/en_US/fbevents.js');fbq('init','${s.meta_pixel_id}');fbq('track','PageView');</script>` : '';
@@ -450,7 +465,7 @@ async function renderPage(req, env, file, meta = {}) {
   return new Response(html, { status: meta.status || 200, headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache' } });
 }
 async function notFound(req, env) {
-  const r = await env.ASSETS.fetch(new URL('/404.html', req.url));
+  const r = await ASSETS.fetch(new URL('/404.html', req.url));
   return new Response(r.body, { status: 404, headers: { 'Content-Type': 'text/html; charset=utf-8' } });
 }
 
@@ -483,7 +498,7 @@ export default {
       if (path === '/' || path === '/index.html') return await renderPage(req, env, 'index.html');
       if (path === '/videos') return await renderPage(req, env, 'videos.html');
       if (path === '/admin') {
-        const r = await env.ASSETS.fetch(new URL('/admin.html', url.origin));
+        const r = await ASSETS.fetch(new URL('/admin.html', url.origin));
         return new Response(r.body, { headers: { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-cache', 'X-Robots-Tag': 'noindex' } });
       }
       let m;
@@ -504,7 +519,7 @@ export default {
       }
       if (/\.html$/.test(path)) return notFound(req, env);   // templates are only served through the routes above
 
-      const asset = await env.ASSETS.fetch(req);
+      const asset = await ASSETS.fetch(req);
       if (asset.status === 404) return notFound(req, env);
       return asset;
     } catch (e) {

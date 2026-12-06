@@ -35,6 +35,7 @@
    npm run deploy
    ```
 3. الموقع بيصير على `https://dar-alhania.<اسمك>.workers.dev`، واللوحة على `/admin`.
+   الموقع الحالي: **https://dar-alhania.gogemahomet.workers.dev**
 4. الدومين بعدين: Cloudflare ← Workers ← dar-alhania ← Settings ← Domains & Routes.
 
 كلمة السر بتتغيّر بعدين من **الإعدادات** باللوحة.
@@ -62,6 +63,7 @@ npm test             # فحص كامل على نسخة Cloudflare محلية
 
 ```
 src/worker.js          السيرفر (API + الصور + الصفحات)
+scripts/build-static.js  بيدمج ملفات public جوا السيرفر قبل الرفع
 migrations/            جداول قاعدة البيانات والقيم الافتراضية
 public/                الواجهة (HTML/CSS/JS، الخطوط، الشعار)
 wrangler.jsonc         إعدادات Cloudflare
