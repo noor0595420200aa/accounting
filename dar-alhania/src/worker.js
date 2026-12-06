@@ -17,7 +17,7 @@ const ASSETS = {
     if (!entry) return new Response('Not found', { status: 404 });
     if (!DECODED.has(path)) DECODED.set(path, Uint8Array.from(atob(entry[1]), c => c.charCodeAt(0)));
     const long = /^\/(fonts|img)\//.test(path);
-    return new Response(DECODED.get(path), { headers: { 'Content-Type': entry[0], 'Cache-Control': long ? 'public, max-age=604800' : 'public, max-age=300' } });
+    return new Response(DECODED.get(path), { headers: { 'Content-Type': entry[0], 'Cache-Control': long ? 'public, max-age=604800' : 'no-cache' } });
   },
 };
 

@@ -14,6 +14,7 @@
   track('ViewContent', { content_ids: [p.code], content_type: 'product', value: p.price, currency: 'ILS' });
 
   let size = null;
+  const WH = '__wh';
   const avail = p.sizes.filter(s => s.available);
   if (avail.length === 1) size = avail[0].size;
 
@@ -101,7 +102,13 @@
         <div><b>${esc(name)}</b><small>${T.piece_no}: #${esc(p.code)}</small>${priceHtml(p)}</div>
         <button type="button" class="icon-btn x" aria-label="close">${ICONS.close}</button></div>
       <div class="lbl">${T.pick_size}</div><div class="sizes" id="sheetSizes"></div>
-      <div class="hint">${T.size_unsure}</div>
+      <div class="wh-box" id="whBox" hidden>
+        <div class="two">
+          <label class="field"><span>${T.weight}</span><input class="input" name="weight" type="number" inputmode="decimal" min="20" max="250" dir="ltr" placeholder="60"></label>
+          <label class="field"><span>${T.height}</span><input class="input" name="height" type="number" inputmode="decimal" min="100" max="220" dir="ltr" placeholder="160"></label>
+        </div>
+        <div class="hint" style="margin-top:0">${T.size_unsure}</div>
+      </div>
       <div class="lbl">${T.qty}</div>
       <div class="qty"><button type="button" data-q="1">+</button><span id="qty">1</span><button type="button" data-q="-1">−</button></div>
       <div class="lbl">${T.your_info}</div>
@@ -128,8 +135,17 @@
         ${z.fee ? `<div><span>${T.delivery}</span><span>${price(z.fee)}</span></div>` : ''}
         <div class="t"><span>${T.total}</span><span>${price(sub + z.fee)}</span></div>`;
     };
-    drawSizes($('#sheetSizes', bg));
-    $('#sheetSizes', bg).onclick = e => { const b = e.target.closest('.size'); if (!b || b.disabled) return; size = b.dataset.s; drawSizes($('#sheetSizes', bg)); drawSizes($('#sizes')); };
+    const drawSheetSizes = () => {
+      const el = $('#sheetSizes', bg); drawSizes(el);
+      el.insertAdjacentHTML('beforeend', `<button type="button" class="size wh ${size === WH ? 'on' : ''}" data-s="${WH}">${T.by_weight}</button>`);
+      $('#whBox', bg).hidden = size !== WH;
+    };
+    drawSheetSizes();
+    $('#sheetSizes', bg).onclick = e => {
+      const b = e.target.closest('.size'); if (!b || b.disabled) return;
+      size = b.dataset.s; drawSheetSizes(); drawSizes($('#sizes'));
+      if (size === WH) f.weight.focus();
+    };
     $('.qty', bg).onclick = e => { const b = e.target.closest('[data-q]'); if (!b) return; qty = Math.min(10, Math.max(1, qty + +b.dataset.q)); $('#qty', bg).textContent = qty; drawSum(); };
     f.zone_id.onchange = drawSum;
     drawSum();
@@ -140,7 +156,10 @@
       const err = $('#err', bg);
       const show = (m, el) => { err.textContent = m; err.hidden = false; toast(m); (el || err).scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el && el.focus) el.focus({ preventScroll: true }); };
       const c = { name: f.name.value.trim(), zone_id: f.zone_id.value, address: f.address.value.trim(), note: f.note.value.trim() };
-      if (!size && !c.note) return show(T.choose_size_first, $('#sheetSizes', bg));
+      if (!size) return show(T.choose_size_first, $('#sheetSizes', bg));
+      const wt = +f.weight.value, ht = +f.height.value;
+      if (size === WH && !(wt >= 20 && wt <= 250)) return show(T.enter_weight, f.weight);
+      if (size === WH && !(ht >= 100 && ht <= 220)) return show(T.enter_height, f.height);
       if (c.name.length < 2) return show(T.errors.invalid_name, f.name);
       if (c.address.length < 3) return show(T.errors.invalid_address, f.address);
       err.hidden = true;
@@ -150,7 +169,9 @@
       const lines = [en ? '🤍 *New order*' : '🤍 *طلب جديد*', '',
         `🛍️ *${name}*`,
         en ? `🔖 Piece no.: *${p.code}*` : `🔖 رقم القطعة: *${p.code}*`,
-        en ? `📏 Size: ${size || 'not sure (see note)'}  ·  Qty: ${qty}` : `📏 المقاس: ${size || 'مش متأكدة (شوفي الملاحظة)'}  ·  الكمية: ${qty}`,
+        size === WH
+          ? (en ? `📏 Size: not sure — weight ${wt} kg, height ${ht} cm  ·  Qty: ${qty}` : `📏 المقاس: مش متأكدة — الوزن ${wt} كيلو، الطول ${ht} سم  ·  الكمية: ${qty}`)
+          : (en ? `📏 Size: ${size}  ·  Qty: ${qty}` : `📏 المقاس: ${size}  ·  الكمية: ${qty}`),
         `💰 ${fmt(p.price * qty)} ${cur}${p.old_price ? (en ? ` (instead of ${fmt(p.old_price * qty)})` : ` (بدل ${fmt(p.old_price * qty)})`) : ''}`,
         `🔗 ${location.origin}/p/${p.slug}`, '',
         ...(z.fee ? [en ? `🚚 Delivery (${zn}): ${fmt(z.fee)} ${cur}` : `🚚 التوصيل (${zn}): ${fmt(z.fee)} ${cur}`] : []),
