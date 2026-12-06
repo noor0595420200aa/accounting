@@ -100,7 +100,7 @@ async function viewProducts() {
       const cat = cats.find(c => c.id === p.category_id);
       return `<div class="prow ${p.visible ? '' : 'hidden'}" data-id="${p.id}">
         <div class="th">${p.images[0] ? `<img src="${esc(p.images[0].url)}" alt="" loading="lazy">` : ''}</div>
-        <div class="nm"><b><span dir="ltr" style="color:var(--gold)">#${esc(p.code)}</span> ${esc(p.name_ar)}</b><small>${p.sale_price ? `<span style="color:var(--bad);font-weight:700">عرض ${price(p.sale_price)}</span> <s>${price(p.price)}</s>` : price(p.price)}${cat ? ' · ' + esc(cat.name_ar) : ''}${p.visible ? '' : ' · مخفية'}</small>
+        <div class="nm"><b><span dir="ltr" style="color:var(--gold)">#${esc(p.code)}</span> ${esc(p.name_ar)}</b><small>${p.sale_price ? `<span style="color:var(--bad);font-weight:700">عرض ${price(p.sale_price)}</span> <s>${price(p.price)}</s>` : price(p.price)}${cat ? ' · ' + esc(cat.name_ar) : ''}${p.notice_ar ? ` · <b style="color:var(--bad)">${esc(p.notice_ar)}</b>` : ''}${p.visible ? '' : ' · مخفية'}</small>
           <div class="stk">${p.sizes.map(s => `<i class="${s.available ? '' : 'z'}">${esc(s.size)}${s.available ? '' : ' · خالص'}</i>`).join('') || '<i class="z">ما في مقاسات</i>'}</div></div>
         <label class="switch" title="إظهار بالمعرض"><input type="checkbox" ${p.visible ? 'checked' : ''}><span></span></label>
         <button class="btn ghost" data-edit style="padding:8px 14px;font-size:13px">تعديل</button>
@@ -151,6 +151,8 @@ function editProduct(p) {
             <div id="salePrev" style="font-weight:800;padding-bottom:12px"></div>
           </div>
         </div>
+        <label class="field"><span>تنويه <small>(اختياري، بيطلع بلون مميّز تحت السعر)</small></span><input class="input" name="notice_ar" maxlength="80" value="${esc(p.notice_ar || '')}" placeholder="مثلاً: باقي أقل من 3 قطع"></label>
+        <div class="quick" id="noticeQuick" style="margin-top:-4px;margin-bottom:14px">${['باقي أقل من 3 قطع', 'آخر قطعتين', 'آخر قطعة', 'كمية محدودة', 'تفصيل حسب الطلب'].map(t => `<button type="button" data-n="${t}">${t}</button>`).join('')}<button type="button" data-n="">✕ بدون تنويه</button></div>
         <label class="field"><span>الوصف</span><textarea class="input" name="desc_ar" rows="5" placeholder="القماش، القصّة، اللون، إذا معها طرحة…">${esc(p.desc_ar)}</textarea></label>
         <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px">
           <label class="field"><span>القسم</span><select class="input" name="category_id"><option value="">بدون قسم</option>${CATS.map(c => `<option value="${c.id}" ${c.id === p.category_id ? 'selected' : ''}>${esc(c.name_ar)}</option>`).join('')}</select></label>
@@ -158,6 +160,7 @@ function editProduct(p) {
         </div>
         <details ${p.name_en || p.desc_en ? 'open' : ''} style="margin:4px 0 12px"><summary style="cursor:pointer;font-weight:700;color:var(--brown);margin-bottom:10px">English (للنسخة الإنجليزية من الموقع)</summary>
           <label class="field"><span>Name</span><input class="input" name="name_en" dir="ltr" value="${esc(p.name_en)}"></label>
+          <label class="field"><span>Notice</span><input class="input" name="notice_en" dir="ltr" maxlength="80" value="${esc(p.notice_en || '')}" placeholder="e.g. Only a few left"></label>
           <label class="field"><span>Description</span><textarea class="input" name="desc_en" dir="ltr" rows="4">${esc(p.desc_en)}</textarea></label>
         </details>
         <div style="display:flex;gap:16px;align-items:center;flex-wrap:wrap">
@@ -217,6 +220,7 @@ function editProduct(p) {
     const v = (prompt('اسم المقاس (مثلاً 52 أو 54 أو Free Size):') || '').trim();
     if (v && !sizes.some(s => s.size === v)) { sizes.push({ size: v, available: true }); drawSizes(); }
   };
+  $('#noticeQuick').onclick = e => { const b = e.target.closest('[data-n]'); if (b) $('[name=notice_ar]').value = b.dataset.n; };
   $('#back').onclick = () => go('products');
   const salePrev = () => {
     const o = +$('[name=price]').value, n = +$('[name=sale_price]').value;
@@ -236,7 +240,7 @@ function editProduct(p) {
     const body = {
       code: f.code.value, sale_price: $('#saleOn').checked ? f.sale_price.value : '',
       name_ar: f.name_ar.value, name_en: f.name_en.value, desc_ar: f.desc_ar.value, desc_en: f.desc_en.value,
-      price: f.price.value, category_id: f.category_id.value || null, badge: f.badge.value, visible: f.visible.checked, sort: f.sort.value,
+      price: f.price.value, category_id: f.category_id.value || null, notice_ar: f.notice_ar.value, notice_en: f.notice_en.value, badge: f.badge.value, visible: f.visible.checked, sort: f.sort.value,
       sizes,
     };
     try {

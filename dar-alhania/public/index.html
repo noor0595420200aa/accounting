@@ -92,7 +92,8 @@
     : p.badge ? `<span class="badge ${p.badge}">${T[p.badge]}</span>` : '';
   const img = (p, i = 0, cls = '') => p.images[i] ? `<img ${cls ? `class="${cls}"` : ''} src="${esc(p.images[i])}" alt="${i ? '' : esc(loc(p, 'name'))}" loading="lazy">` : '';
   const ph = '<div class="placeholder"><img src="/img/logo-mark-brown.png" alt=""></div>';
-  const sizeChips = p => p.sizes.map(x => `<span class="${x.available ? '' : 'x'}">${esc(x.size)}</span>`).join('');
+  const sizeChips = p => p.sizes.length ? `<div class="sz-lbl">${T.available_sizes}:</div><div class="mini-sizes">${p.sizes.map(x => `<span class="${x.available ? '' : 'x'}">${esc(x.size)}</span>`).join('')}</div>` : '';
+  const noticeHtml = p => loc(p, 'notice') && !p.sold_out ? `<div class="notice">${ICONS.fire}<span>${esc(loc(p, 'notice'))}</span></div>` : '';
   const url = p => `/p/${encodeURIComponent(p.slug)}`;
 
   const VIEWS = {
@@ -101,7 +102,7 @@
       return `<a class="card ${p.sold_out ? 'out' : ''}" href="${url(p)}">
         <div class="frame"><div class="arch">${p.images.length ? img(p) + img(p, 1, 'alt') : ph}</div></div>${badgeHtml(p)}
         <div class="b"><span class="pcode">#${esc(p.code)}</span><div class="n">${esc(loc(p, 'name'))}</div>${priceHtml(p)}
-        ${sizes ? `<div class="sz">${T.sizes}: <bdi>${esc(sizes)}</bdi></div>` : ''}</div></a>`;
+        ${sizes ? `<div class="sz">${T.available_sizes}: <bdi>${esc(sizes)}</bdi></div>` : ''}${noticeHtml(p)}</div></a>`;
     },
     look: p => `<article class="look ${p.sold_out ? 'out' : ''}">
         <a class="look-media" href="${url(p)}" aria-label="${esc(loc(p, 'name'))}">
@@ -116,7 +117,8 @@
           </div>
         </a>
         <div class="look-info">
-          <div class="mini-sizes">${sizeChips(p)}</div>
+          ${noticeHtml(p)}
+          ${sizeChips(p)}
           <div class="look-btns">
             <a class="btn dark" href="${url(p)}">${T.details}</a>
             ${p.sold_out ? '' : `<a class="btn wa" href="${url(p)}?order=1">${ICONS.wa}${T.order_now}</a>`}
@@ -176,7 +178,7 @@
       });
       const p = list[cur];
       $('#deckInfo').innerHTML = `<span class="pcode">#${esc(p.code)}</span><h3>${esc(loc(p, 'name'))}</h3>${priceHtml(p)}
-        <div class="mini-sizes">${sizeChips(p)}</div>
+        ${noticeHtml(p)}${sizeChips(p)}
         <div class="look-btns"><a class="btn dark" href="${url(p)}">${T.details}</a>${p.sold_out ? '' : `<a class="btn wa" href="${url(p)}?order=1">${ICONS.wa}${T.order_now}</a>`}</div>
         <div class="deck-dots">${list.length <= 12 ? list.map((_, i) => `<i class="${i === cur ? 'on' : ''}"></i>`).join('') : `<small>${cur + 1} / ${list.length}</small>`}</div>`;
     };

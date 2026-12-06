@@ -40,7 +40,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     // products: auto piece numbers, available / sold-out sizes, offers
     const cats = (await req('GET', '/api/admin/categories')).data;
     const p = (await req('POST', '/api/admin/products', { name_ar: 'عباية تجربة', name_en: 'Test Abaya', desc_ar: 'وصف', price: 150, category_id: cats[0].id,
-      sizes: [{ size: 'M', available: true }, { size: 'L', available: false }] })).data;
+      notice_ar: 'باقي أقل من 3 قطع', sizes: [{ size: 'M', available: true }, { size: 'L', available: false }] })).data;
     assert.equal(p.code, '101'); assert.equal(p.slug, 'test-abaya-101');
     const p2 = (await req('POST', '/api/admin/products', { name_ar: 'ثانية', price: 200, sale_price: 160, sizes: [{ size: 'XL', available: false }] })).data;
     assert.equal(p2.code, '102'); assert.equal(p2.slug, 'abaya-102');
@@ -63,6 +63,7 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     assert.equal(list.length, 2);
     const pub = list.find(x => x.code === '101');
     assert.deepEqual(pub.sizes, [{ size: 'M', available: true }, { size: 'L', available: false }]);
+    assert.equal(pub.notice_ar, 'باقي أقل من 3 قطع');
     assert.equal(pub.sold_out, false); assert.equal(pub.images.length, 2);
     const pub2 = list.find(x => x.code === '102');
     assert.equal(pub2.sold_out, true); assert.equal(pub2.price, 160); assert.equal(pub2.old_price, 200); assert.equal(pub2.discount, 20);

@@ -35,6 +35,7 @@
       <h1>${esc(name)}</h1>
       <div class="prices">${priceHtml(p).replace(/^<span class="prices">|<\/span>$/g, '')}${p.discount ? `<span class="off">${T.off} ${p.discount}%</span>` : ''}</div>
       ${desc ? `<div class="desc">${esc(desc)}</div>` : ''}
+      ${loc(p, 'notice') && !p.sold_out ? `<div class="notice">${ICONS.fire}<span>${esc(loc(p, 'notice'))}</span></div>` : ''}
       <div class="lbl">${T.available_sizes}${guide ? `<a href="/page/size-guide">${esc(loc(guide, 'title'))}</a>` : ''}</div>
       <div class="sizes" id="sizes"></div>
       ${p.sizes.some(s => !s.available) ? `<div class="hint">${T.size_hint}</div>` : ''}

@@ -77,7 +77,7 @@ async function hydrate(env, products, { allImages = false } = {}) {
 }
 function publicProduct(p, full) {
   const out = {
-    slug: p.slug, code: p.code, name_ar: p.name_ar, name_en: p.name_en, badge: p.badge, category_id: p.category_id,
+    slug: p.slug, code: p.code, name_ar: p.name_ar, name_en: p.name_en, badge: p.badge, category_id: p.category_id, notice_ar: p.notice_ar || '', notice_en: p.notice_en || '',
     price: onSale(p) ? p.sale_price : p.price, old_price: onSale(p) ? p.price : null,
     discount: onSale(p) ? Math.round((1 - p.sale_price / p.price) * 100) : 0,
     images: p.images.map(i => i.url), sizes: p.sizes, sold_out: !p.sizes.some(s => s.available), created_at: p.created_at,
@@ -218,6 +218,7 @@ async function readProduct(env, b, id = 0) {
     name_ar: str(b.name_ar, 120), name_en: str(b.name_en, 120), desc_ar: str(b.desc_ar, 3000), desc_en: str(b.desc_en, 3000),
     price: money(num(b.price)), sale_price: b.sale_price === '' || b.sale_price == null ? null : money(num(b.sale_price)),
     code: str(b.code, 20).replace(/^#/, ''), category_id: b.category_id ? num(b.category_id) : null,
+    notice_ar: str(b.notice_ar, 80), notice_en: str(b.notice_en, 80),
     badge: BADGES.includes(b.badge) ? b.badge : '', visible: b.visible === false || b.visible === 0 ? 0 : 1, sort: Math.floor(num(b.sort)) || 0,
   };
   if (!p.name_ar) throw new HttpError(400, 'name_required');
@@ -312,8 +313,8 @@ async function adminApi(req, env, path, method) {
     const { p, sizes } = await readProduct(env, b);
     const code = p.code || await nextCode(env);
     const slug = slugify(p.name_en) ? `${slugify(p.name_en)}-${code}` : `abaya-${code}`;
-    const r = await run(env.DB, `INSERT INTO products (code, slug, name_ar, name_en, desc_ar, desc_en, price, sale_price, category_id, badge, visible, sort)
-      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, code, slug, p.name_ar, p.name_en, p.desc_ar, p.desc_en, p.price, p.sale_price, p.category_id, p.badge, p.visible, p.sort);
+    const r = await run(env.DB, `INSERT INTO products (code, slug, name_ar, name_en, desc_ar, desc_en, price, sale_price, category_id, badge, visible, sort, notice_ar, notice_en)
+      VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)`, code, slug, p.name_ar, p.name_en, p.desc_ar, p.desc_en, p.price, p.sale_price, p.category_id, p.badge, p.visible, p.sort, p.notice_ar, p.notice_en);
     const id = r.meta.last_row_id;
     if (sizes) await env.DB.batch(sizeStatements(env, id, sizes));
     return json(await adminProduct(env, id), 201);
@@ -326,8 +327,8 @@ async function adminApi(req, env, path, method) {
       if (!old) throw new HttpError(404, 'not_found');
       const { p, sizes } = await readProduct(env, await body(req), id);
       await env.DB.batch([
-        env.DB.prepare(`UPDATE products SET code = ?, name_ar = ?, name_en = ?, desc_ar = ?, desc_en = ?, price = ?, sale_price = ?, category_id = ?, badge = ?, visible = ?, sort = ? WHERE id = ?`)
-          .bind(p.code || old.code, p.name_ar, p.name_en, p.desc_ar, p.desc_en, p.price, p.sale_price, p.category_id, p.badge, p.visible, p.sort, id),
+        env.DB.prepare(`UPDATE products SET code = ?, name_ar = ?, name_en = ?, desc_ar = ?, desc_en = ?, price = ?, sale_price = ?, category_id = ?, badge = ?, visible = ?, sort = ?, notice_ar = ?, notice_en = ? WHERE id = ?`)
+          .bind(p.code || old.code, p.name_ar, p.name_en, p.desc_ar, p.desc_en, p.price, p.sale_price, p.category_id, p.badge, p.visible, p.sort, p.notice_ar, p.notice_en, id),
         ...(sizes ? sizeStatements(env, id, sizes) : []),
       ]);
       return json(await adminProduct(env, id));
