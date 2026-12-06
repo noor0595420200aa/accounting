@@ -16,8 +16,10 @@ const ASSETS = {
     const entry = STATIC[path];
     if (!entry) return new Response('Not found', { status: 404 });
     if (!DECODED.has(path)) DECODED.set(path, Uint8Array.from(atob(entry[1]), c => c.charCodeAt(0)));
-    const long = /^\/(fonts|img)\//.test(path);
-    return new Response(DECODED.get(path), { headers: { 'Content-Type': entry[0], 'Cache-Control': long ? 'public, max-age=604800' : 'no-cache' } });
+    // css/js are linked with ?v=<hash> (scripts/build-static.js), so a versioned URL never changes
+    const versioned = new URL(input.url || input).searchParams.has('v');
+    const cache = versioned ? 'public, max-age=31536000, immutable' : /^\/(fonts|img)\//.test(path) ? 'public, max-age=604800' : 'no-cache';
+    return new Response(DECODED.get(path), { headers: { 'Content-Type': entry[0], 'Cache-Control': cache } });
   },
 };
 
@@ -471,13 +473,39 @@ async function notFound(req, env) {
 }
 
 // ------------------------------------------------------------------ router
+const CSP = ["default-src 'self'", "img-src 'self' data: blob: https://www.facebook.com", "media-src 'self' blob:",
+  "script-src 'self' 'unsafe-inline' https://connect.facebook.net", "style-src 'self' 'unsafe-inline'", "font-src 'self'",
+  "connect-src 'self' https://www.facebook.com https://connect.facebook.net", "frame-ancestors 'none'", "base-uri 'self'",
+  "form-action 'self'", "object-src 'none'"].join('; ');
+function secure(res) {
+  const r = new Response(res.body, res);
+  const h = r.headers;
+  h.set('X-Content-Type-Options', 'nosniff');
+  h.set('Referrer-Policy', 'strict-origin-when-cross-origin');
+  h.set('Strict-Transport-Security', 'max-age=31536000; includeSubDomains');
+  h.set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(), payment=()');
+  h.set('X-Frame-Options', 'DENY');
+  if ((h.get('Content-Type') || '').startsWith('text/html')) h.set('Content-Security-Policy', CSP);
+  return r;
+}
+
 export default {
   async fetch(req, env, ctx) {
+    return secure(await route(req, env, ctx));
+  },
+};
+
+async function route(req, env, ctx) {
     const url = new URL(req.url);
     const path = decodeURIComponent(url.pathname);
     const method = req.method;
     try {
-      if (path.startsWith('/api/admin/')) return await adminApi(req, env, path.slice(11), method);
+      if (path.startsWith('/api/admin/')) {
+        // changes only from the site's own pages (blocks cross-site requests)
+        const origin = req.headers.get('Origin');
+        if (method !== 'GET' && origin && origin !== url.origin) throw new HttpError(403, 'forbidden');
+        return await adminApi(req, env, path.slice(11), method);
+      }
       if (path.startsWith('/api/')) {
         if (method !== 'GET') throw new HttpError(405, 'method_not_allowed');
         let m;
@@ -527,5 +555,4 @@ export default {
       if (!(e instanceof HttpError)) console.error(e);
       return json({ error: e instanceof HttpError ? e.message : 'server_error' }, e.status || 500);
     }
-  },
-};
+}

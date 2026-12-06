@@ -126,6 +126,14 @@ const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR
     await req('DELETE', `/api/admin/products/${p.id}`);
     assert.equal((await req('GET', imgs[0].url + '?x')).status, 404);
 
+    // security headers + cross-origin admin writes refused
+    const home = await req('GET', '/');
+    assert.ok(home.headers.get('content-security-policy')); assert.equal(home.headers.get('x-frame-options'), 'DENY');
+    assert.equal(home.headers.get('x-content-type-options'), 'nosniff');
+    assert.equal((await req('POST', '/api/admin/categories', { name_ar: 'x' }, { headers: { Origin: 'https://evil.example' } })).status, 403);
+    assert.ok(home.data.includes('/css/store.css?v='));
+    assert.match((await req('GET', '/css/store.css?v=1')).headers.get('cache-control'), /immutable/);
+
     console.log('✓ all store tests passed');
   } catch (e) {
     console.error(e); console.error(log.slice(-3000)); process.exitCode = 1;
