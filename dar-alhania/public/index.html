@@ -78,14 +78,14 @@
     look: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M5 20V10a7 7 0 0 1 14 0v10z"/><path d="M5 20h14"/></svg>',
     deck: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="8" y="4" width="8" height="16" rx="2"/><path d="M5 7l-2 1v8l2 1M19 7l2 1v8l-2 1"/></svg>',
   };
-  let view = localStorage.getItem('view') || 'grid';
+  let view = localStorage.getItem('view2') || 'look';
   let sort = 'featured';
   $('#sort').innerHTML = ['featured', 'new', 'low', 'high', ...(STORE.has_sale ? ['offers'] : [])].map(k => `<option value="${k}">${T['sort_' + k]}</option>`).join('');
   $('#sort').onchange = e => { sort = e.target.value; drawGrid(); };
   const drawViews = () => {
     $('#views').innerHTML = ['grid', 'look', 'deck'].map(v => `<button role="tab" aria-selected="${v === view}" class="${v === view ? 'on' : ''}" data-v="${v}" title="${T['view_' + v]}">${VIEW_ICONS[v]}<span>${T['view_' + v]}</span></button>`).join('');
   };
-  $('#views').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; localStorage.setItem('view', view); drawViews(); drawGrid(); };
+  $('#views').onclick = e => { const b = e.target.closest('[data-v]'); if (!b) return; view = b.dataset.v; localStorage.setItem('view2', view); drawViews(); drawGrid(); };
 
   const badgeHtml = p => p.sold_out ? `<span class="badge out">${T.sold_out}</span>`
     : p.discount ? `<span class="badge off">${T.off} ${p.discount}%</span>`
@@ -108,12 +108,14 @@
           <div class="arch big">${p.images.length ? img(p) : ph}</div>
           ${p.images[1] ? `<div class="arch small">${img(p, 1)}</div>` : ''}
           ${badgeHtml(p)}
+          <div class="look-cap">
+            <span class="pcode">#${esc(p.code)}</span>
+            <h3>${esc(loc(p, 'name'))}</h3>
+            <div class="look-price">${priceHtml(p)}</div>
+            ${loc(p, 'short') ? `<p>${esc(loc(p, 'short'))}</p>` : ''}
+          </div>
         </a>
         <div class="look-info">
-          <span class="pcode">#${esc(p.code)}</span>
-          <h3>${esc(loc(p, 'name'))}</h3>
-          <div class="look-price">${priceHtml(p)}</div>
-          ${loc(p, 'short') ? `<p>${esc(loc(p, 'short'))}</p>` : ''}
           <div class="mini-sizes">${sizeChips(p)}</div>
           <div class="look-btns">
             <a class="btn dark" href="${url(p)}">${T.details}</a>

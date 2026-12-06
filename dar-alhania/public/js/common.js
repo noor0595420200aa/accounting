@@ -1,7 +1,7 @@
 /* Shared storefront code: language, store data, header/footer, helpers */
 const I18N = {
   ar: {
-    all: 'الكل', sizes: 'المقاسات', menu: 'القائمة', collection: 'كل العبايات', offers: 'العروض 🔥', videos: 'فيديوهات', pages: 'صفحات',
+    credit: 'إنتاج شركة إكسبلور بلس', all: 'الكل', sizes: 'المقاسات', menu: 'القائمة', collection: 'كل العبايات', offers: 'العروض 🔥', videos: 'فيديوهات', pages: 'صفحات',
     piece_no: 'رقم القطعة', off: 'خصم', you_save: 'وفّرتي', size_guide: 'دليل المقاسات', see_piece: 'شوفي القطعة', no_videos: 'رح نضيف فيديوهات قريباً 🤍',
     follow: 'تابعينا', browse: 'تصفّحي', categories: 'الأقسام',
     view_grid: 'شبكة', view_look: 'عرض كبير', view_deck: 'عرض 3D', sort_featured: 'المميّزة', sort_low: 'الأقل سعراً', sort_high: 'الأعلى سعراً', sort_offers: 'العروض أولاً',
@@ -18,7 +18,7 @@ const I18N = {
       out_of_stock: 'للأسف هالمقاس خلص هلّق، اختاري مقاس ثاني', invalid_size: 'اختاري المقاس', too_many_requests: 'محاولات كثيرة، جربي بعد شوي', default: 'صار خطأ، جربي مرة ثانية' },
   },
   en: {
-    all: 'All', sizes: 'Sizes', menu: 'Menu', collection: 'All abayas', offers: 'Offers 🔥', videos: 'Videos', pages: 'Pages',
+    credit: 'Made by Explor Plus', all: 'All', sizes: 'Sizes', menu: 'Menu', collection: 'All abayas', offers: 'Offers 🔥', videos: 'Videos', pages: 'Pages',
     piece_no: 'Piece no.', off: 'off', you_save: 'You save', size_guide: 'Size guide', see_piece: 'View piece', no_videos: 'Videos coming soon 🤍',
     follow: 'Follow us', browse: 'Browse', categories: 'Categories',
     view_grid: 'Grid', view_look: 'Lookbook', view_deck: '3D view', sort_featured: 'Featured', sort_low: 'Price: low to high', sort_high: 'Price: high to low', sort_offers: 'Offers first',
@@ -155,7 +155,8 @@ function renderChrome({ back = false } = {}) {
         ${STORE.has_videos ? `<a href="/videos">${T.videos}</a>` : ''}
         ${STORE.pages.map(p => `<a href="/page/${encodeURIComponent(p.slug)}">${esc(loc(p, 'title'))}</a>`).join('')}
         ${s.instagram ? `<a href="${esc(s.instagram)}" target="_blank" rel="noopener">${T.instagram}</a>` : ''}</nav>
-      <small>© ${new Date().getFullYear()} ${esc(loc(s, 'store_name'))} · ${T.rights}</small></footer>`;
+      <small>© ${new Date().getFullYear()} ${esc(loc(s, 'store_name'))} · ${T.rights}</small>
+      <a class="credit" href="https://instagram.com/explor.ps" target="_blank" rel="noopener">${ICONS.ig}${T.credit} <b>@explor.ps</b></a></footer>`;
 }
 
 // 3D reveal-on-scroll + pointer tilt for product cards
