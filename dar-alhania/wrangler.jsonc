@@ -1,6 +1,7 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
   "name": "dar-alhania",
+  "account_id": "5c7851449b5853a73137f3d1c88758aa",
   "main": "src/worker.js",
   "compatibility_date": "2025-09-01",
   "assets": {
@@ -12,10 +13,10 @@
   },
   // Filled in by `npm run setup` (see README). Local development works without real ids.
   "d1_databases": [
-    { "binding": "DB", "database_name": "dar-alhania", "database_id": "00000000-0000-0000-0000-000000000000", "migrations_dir": "migrations" }
+    { "binding": "DB", "database_name": "dar-alhania", "database_id": "3254286e-e897-428a-af58-71700790c49f", "migrations_dir": "migrations" }
   ],
   "kv_namespaces": [
-    { "binding": "MEDIA", "id": "00000000000000000000000000000000" }
+    { "binding": "MEDIA", "id": "21cd86fa786641a7b3a3b3b0d4c10a1e" }
   ],
   "observability": { "enabled": true }
 }
