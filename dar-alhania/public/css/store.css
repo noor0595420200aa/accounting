@@ -158,7 +158,7 @@ footer .credit svg{width:14px;height:14px}
 /* ================= order sheet ================= */
 .sheet-bg{position:fixed;inset:0;background:rgba(30,20,12,.5);z-index:70;display:flex;align-items:flex-end;justify-content:center;animation:fade .2s}
 @media(min-width:700px){.sheet-bg{align-items:center}}
-.sheet{background:var(--ivory);width:100%;max-width:520px;max-height:92vh;overflow-y:auto;border-radius:26px 26px 0 0;padding:10px 20px calc(24px + env(safe-area-inset-bottom));animation:up .3s cubic-bezier(.2,.8,.2,1)}
+.sheet{background:var(--ivory);width:100%;max-width:520px;max-height:92vh;max-height:92dvh;overflow-y:auto;overscroll-behavior:contain;border-radius:26px 26px 0 0;padding:10px 20px calc(40px + env(safe-area-inset-bottom));animation:up .3s cubic-bezier(.2,.8,.2,1)}
 @media(min-width:700px){.sheet{border-radius:26px;padding:22px 26px}}
 @keyframes up{from{transform:translateY(60px);opacity:.4}}
 @keyframes fade{from{opacity:0}}

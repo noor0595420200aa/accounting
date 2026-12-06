@@ -101,15 +101,13 @@
         <div><b>${esc(name)}</b><small>${T.piece_no}: #${esc(p.code)}</small>${priceHtml(p)}</div>
         <button type="button" class="icon-btn x" aria-label="close">${ICONS.close}</button></div>
       <div class="lbl">${T.pick_size}</div><div class="sizes" id="sheetSizes"></div>
+      <div class="hint">${T.size_unsure}</div>
       <div class="lbl">${T.qty}</div>
       <div class="qty"><button type="button" data-q="1">+</button><span id="qty">1</span><button type="button" data-q="-1">−</button></div>
       <div class="lbl">${T.your_info}</div>
-      <div class="two">
-        <label class="field"><span>${T.name}</span><input class="input" name="name" autocomplete="name" required value="${esc(saved.name || '')}"></label>
-        <label class="field"><span>${T.phone}</span><input class="input" name="phone" type="tel" inputmode="tel" autocomplete="tel" dir="ltr" required value="${esc(saved.phone || '')}"></label>
-      </div>
+      <label class="field"><span>${T.name}</span><input class="input" name="name" autocomplete="name" required value="${esc(saved.name || '')}"></label>
       <label class="field"><span>${T.area}</span><select class="input" name="zone_id" required>
-        ${zones.map(z => `<option value="${z.id}" ${String(z.id) === String(saved.zone_id) ? 'selected' : ''}>${esc(loc(z, 'name'))} — ${price(z.fee)}</option>`).join('')}</select></label>
+        ${zones.map(z => `<option value="${z.id}" ${String(z.id) === String(saved.zone_id) ? 'selected' : ''}>${esc(loc(z, 'name'))}${z.fee ? ` — ${price(z.fee)}` : ''}</option>`).join('')}</select></label>
       <label class="field"><span>${T.address}</span><input class="input" name="address" autocomplete="street-address" placeholder="${T.address_ph}" required value="${esc(saved.address || '')}"></label>
       <label class="field"><span>${T.note} <small>${T.optional}</small></span><textarea class="input" name="note" rows="2" placeholder="${T.note_ph}"></textarea></label>
       <div class="sum" id="sum"></div>
@@ -127,7 +125,7 @@
       const sub = p.price * qty;
       $('#sum', bg).innerHTML = `<div><span>${T.subtotal} × ${qty}</span><span>${price(sub)}</span></div>
         ${p.old_price ? `<div class="save"><span>${T.you_save}</span><span>${price((p.old_price - p.price) * qty)}</span></div>` : ''}
-        <div><span>${T.delivery}</span><span>${price(z.fee)}</span></div>
+        ${z.fee ? `<div><span>${T.delivery}</span><span>${price(z.fee)}</span></div>` : ''}
         <div class="t"><span>${T.total}</span><span>${price(sub + z.fee)}</span></div>`;
     };
     drawSizes($('#sheetSizes', bg));
@@ -140,12 +138,11 @@
     f.onsubmit = e => {
       e.preventDefault();
       const err = $('#err', bg);
-      const show = m => { err.textContent = m; err.hidden = false; };
-      if (!size) return show(T.choose_size_first);
-      const c = { name: f.name.value.trim(), phone: f.phone.value.trim(), zone_id: f.zone_id.value, address: f.address.value.trim(), note: f.note.value.trim() };
-      if (c.name.length < 2) return show(T.errors.invalid_name);
-      if (c.phone.replace(/\D/g, '').length < 9) return show(T.errors.invalid_phone);
-      if (c.address.length < 3) return show(T.errors.invalid_address);
+      const show = (m, el) => { err.textContent = m; err.hidden = false; toast(m); (el || err).scrollIntoView({ block: 'center', behavior: 'smooth' }); if (el && el.focus) el.focus({ preventScroll: true }); };
+      const c = { name: f.name.value.trim(), zone_id: f.zone_id.value, address: f.address.value.trim(), note: f.note.value.trim() };
+      if (!size && !c.note) return show(T.choose_size_first, $('#sheetSizes', bg));
+      if (c.name.length < 2) return show(T.errors.invalid_name, f.name);
+      if (c.address.length < 3) return show(T.errors.invalid_address, f.address);
       err.hidden = true;
       const z = zones.find(z => String(z.id) === c.zone_id) || { fee: 0, name_ar: '', name_en: '' };
       const cur = STORE.settings.currency || '₪', en = LANG === 'en', zn = loc(z, 'name');
@@ -153,27 +150,27 @@
       const lines = [en ? '🤍 *New order*' : '🤍 *طلب جديد*', '',
         `🛍️ *${name}*`,
         en ? `🔖 Piece no.: *${p.code}*` : `🔖 رقم القطعة: *${p.code}*`,
-        en ? `📏 Size: ${size}  ·  Qty: ${qty}` : `📏 المقاس: ${size}  ·  الكمية: ${qty}`,
+        en ? `📏 Size: ${size || 'not sure (see note)'}  ·  Qty: ${qty}` : `📏 المقاس: ${size || 'مش متأكدة (شوفي الملاحظة)'}  ·  الكمية: ${qty}`,
         `💰 ${fmt(p.price * qty)} ${cur}${p.old_price ? (en ? ` (instead of ${fmt(p.old_price * qty)})` : ` (بدل ${fmt(p.old_price * qty)})`) : ''}`,
         `🔗 ${location.origin}/p/${p.slug}`, '',
-        en ? `🚚 Delivery (${zn}): ${fmt(z.fee)} ${cur}` : `🚚 التوصيل (${zn}): ${fmt(z.fee)} ${cur}`,
+        ...(z.fee ? [en ? `🚚 Delivery (${zn}): ${fmt(z.fee)} ${cur}` : `🚚 التوصيل (${zn}): ${fmt(z.fee)} ${cur}`] : []),
         en ? `✅ *Total: ${fmt(total)} ${cur}*` : `✅ *المجموع: ${fmt(total)} ${cur}*`, '',
         en ? `👤 Name: ${c.name}` : `👤 الاسم: ${c.name}`,
-        en ? `📱 Phone: ${c.phone}` : `📱 الهاتف: ${c.phone}`,
         en ? `📍 Address: ${zn} – ${c.address}` : `📍 العنوان: ${zn} – ${c.address}`];
       if (c.note) lines.push(en ? `📝 Note: ${c.note}` : `📝 ملاحظة: ${c.note}`);
       const url = waUrl(lines.join('\n'));
       if (!url) return show(T.errors.default);
-      localStorage.setItem('customer', JSON.stringify({ name: c.name, phone: c.phone, zone_id: c.zone_id, address: c.address }));
+      localStorage.setItem('customer', JSON.stringify({ name: c.name, zone_id: c.zone_id, address: c.address }));
       track('Lead', { content_ids: [p.code], value: total, currency: 'ILS' });
-      const w = window.open(url, '_blank');
-      if (w) w.opener = null;
       f.innerHTML = `<div class="done">
         <div class="ok"><svg viewBox="0 0 24 24"><path d="M5 12l5 5 9-10"/></svg></div>
         <h2>${T.done_title}</h2><p>${T.done_text}</p>
         <a class="btn wa block" href="${esc(url)}" target="_blank" rel="noopener">${ICONS.wa}${T.send_wa}</a>
       </div>`;
-      if (!w) location.href = url;
+      // Phones: go to WhatsApp in the same tab (popups are often blocked there). Computers: new tab.
+      if (matchMedia('(pointer: coarse)').matches) { location.href = url; return; }
+      const w = window.open(url, '_blank');
+      if (w) w.opener = null; else location.href = url;
     };
   }
 })();
